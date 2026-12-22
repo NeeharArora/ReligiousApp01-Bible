@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:verse_app/src/app.dart';
 import 'package:verse_app/src/ui/card_theme.dart';
+import 'package:verse_app/src/ui/help_screen.dart';
 import 'package:verse_app/src/ui/modules.dart';
 import 'package:verse_app/src/ui/verse_card.dart';
 import 'package:verse_app/src/ui/wallpaper_screen.dart';
@@ -88,9 +89,12 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Berean Standard Bible'));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 1500)),
-    );
+    for (var i = 0; i < 50 && app.state.bible.id != 'bsb'; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
     expect(app.state.bible.id, 'bsb');
     await tester.tap(find.text('Stained glass'));
@@ -331,6 +335,45 @@ void main() {
     await tester.tap(find.text('John 1'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the largest text sizes still fit', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await open(tester, saved: trial, size: const Size(375, 667));
+    await tester.tap(find.text('Wallpapers'));
+    await tester.pumpAndSettle();
+    showModalBottomSheet<void>(
+      context: tester.element(find.byType(WallpaperScreen)),
+      isScrollControlled: true,
+      builder: (_) => const WallpaperSteps(),
+    ).ignore();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WallpaperSteps), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the app locks on time while it stays open', (tester) async {
+    await open(tester, saved: trial);
+    now = now.add(const Duration(days: 7));
+    await tester.pump(const Duration(days: 7));
+    await tester.pumpAndSettle();
+    expect(find.text('Your 7 free days are over'), findsOne);
+  });
+
+  testWidgets('help shows the address and both pages', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: HelpScreen(email: 'help@app.test', website: 'https://app.test/'),
+      ),
+    );
+    expect(find.text('help@app.test'), findsOne);
+    expect(find.text('Common questions'), findsOne);
+    expect(find.text('Privacy policy'), findsOne);
   });
 
   testWidgets('a wallpaper is drawn at full phone resolution', (tester) async {

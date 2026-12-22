@@ -34,6 +34,9 @@ jobs:
           if grep -rq "com.example" ios lib; then
             echo "::error::The app still has its placeholder id."; exit 1
           fi
+          if grep -Eq "^const (supportEmail|websiteUrl) = '';" lib/src/contact.dart; then
+            echo "::error::Fill in the contact address and website in lib/src/contact.dart."; exit 1
+          fi
       - name: Leave out the study notes
         if: ${{ !inputs.study_notes_allowed }}
         run: python3 tool/remove_study_notes.py

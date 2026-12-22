@@ -88,7 +88,16 @@ class VersePlace {
   final int chapter;
   final int verse;
 
+  /// Bibles print the closing praise of Romans in one of two places.
+  VersePlace? get elsewhere => switch ((book, chapter, verse)) {
+    ('ROM', 14, >= 24 && <= 26) => VersePlace(book, 16, verse + 1),
+    ('ROM', 16, >= 25 && <= 27) => VersePlace(book, 14, verse - 1),
+    _ => null,
+  };
+
   String get id => '$book-$chapter-$verse';
+  ({String book, int chapter, int verse}) get parts =>
+      (book: book, chapter: chapter, verse: verse);
   String get reference => '${chapterName(book, chapter)}:$verse';
 }
 

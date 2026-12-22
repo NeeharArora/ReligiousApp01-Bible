@@ -82,3 +82,38 @@ int dailyIndex(DateTime now, int length) {
   ).difference(DateTime.utc(1970)).inDays;
   return (days * 37) % length;
 }
+
+final _direction = RegExp(
+  r'\s*For the (?:music director|choirmaster|Chief Musician)\b[^“”]*$',
+  caseSensitive: false,
+);
+final _unfinished = RegExp(r'(?:\s*[,;:—–-]\s*|(?<=\w))([”’]*)$');
+
+/// How a verse reads by itself on a card. A verse can start or stop in the
+/// middle of a sentence or a quotation, so this adds "…" and the missing
+/// quotation marks. A note to the musicians at the end is left out. No other
+/// word changes, and the Bible reader always shows the verse as printed.
+///
+/// The same rules as tool/card_text.py, which prepares the widget's verses.
+String cardText(String verse) {
+  var text = verse
+      .replaceFirst(_direction, '')
+      .replaceFirstMapped(_unfinished, (m) => '…${m[1]}');
+  if (text.startsWith(RegExp('[“‘]*[a-z]'))) {
+    text = text.replaceFirstMapped(RegExp('^[“‘]*'), (m) => '${m[0]}…');
+  }
+  var open = 0, missing = 0;
+  for (final mark in text.split('')) {
+    if (mark == '“') open++;
+    if (mark == '”') open > 0 ? open-- : missing++;
+  }
+  text = '${'“' * missing}$text${'”' * open}';
+  // A quotation inside a quotation.
+  final closed = text.contains(RegExp('[.!?,…]’'));
+  if (closed && !text.contains('‘')) {
+    text = text.replaceFirstMapped(RegExp('^“*'), (m) => '${m[0]}‘');
+  } else if (!closed && text.contains('‘')) {
+    text = text.replaceFirstMapped(RegExp(r'”*$'), (m) => '’${m[0]}');
+  }
+  return text;
+}

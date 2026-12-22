@@ -240,7 +240,8 @@ struct VerseProvider: AppIntentTimelineProvider {
     let shared = SharedChoices.load()
     let entries = VersePicker.dates(from: .now, intent: intent, shared: shared)
       .map { VersePicker.entry(at: $0, intent: intent, shared: shared) }
-    return Timeline(entries: entries, policy: .atEnd)
+    // A locked widget stays as it is. The app reloads it after a purchase.
+    return Timeline(entries: entries, policy: shared.openUntil > .now ? .atEnd : .never)
   }
 }
 

@@ -18,6 +18,7 @@ import UIKit
       name: "verse_app/trial_start",
       binaryMessenger: engineBridge.applicationRegistrar.messenger())
     channel.setMethodCallHandler { call, result in
+      if call.method == "recall" { return result(TrialMemory.recall()) }
       guard call.method == "rememberOr", let start = call.arguments as? Int else {
         return result(FlutterMethodNotImplemented)
       }
@@ -34,7 +35,7 @@ enum TrialMemory {
     kSecAttrAccount as String: "date",
   ]
 
-  static func remember(or start: Int) -> Int {
+  static func recall() -> Int? {
     var query = item
     query[kSecReturnData as String] = true
     var found: CFTypeRef?
@@ -44,6 +45,11 @@ enum TrialMemory {
     {
       return date
     }
+    return nil
+  }
+
+  static func remember(or start: Int) -> Int {
+    if let date = recall() { return date }
     var added = item
     added[kSecValueData as String] = Data(String(start).utf8)
     added[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly

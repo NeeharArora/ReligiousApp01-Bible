@@ -35,6 +35,7 @@ class AppState extends ChangeNotifier {
 
   Bible? _bible;
   Bible? _fallback;
+  int _bibleRequest = 0;
   final _downloads = <String, double>{};
 
   String get topic => _prefs.getString('topic') ?? allTopics;
@@ -80,18 +81,35 @@ class AppState extends ChangeNotifier {
     return [...pool.skip(start), ...pool.take(start)];
   }
 
-  /// The verse text and the Bible it came from. When the chosen Bible leaves
-  /// a verse out, the default Bible fills in and is named on the card.
-  ({String text, BibleInfo source}) textOf(Verse v) =>
-      textAt(VersePlace(v.book, v.chapter, v.number));
+  /// The text for a verse's card and the Bible it came from.
+  ({String text, BibleInfo source}) textOf(Verse v) {
+    final (:text, :source) = textAt(VersePlace(v.book, v.chapter, v.number));
+    return (text: cardText(text), source: source);
+  }
 
+  /// A verse as printed. When the chosen Bible leaves it out, the default
+  /// Bible fills in and is named with it.
   ({String text, BibleInfo source}) textAt(VersePlace p) {
-    final own = _bible?.text(p.book, p.chapter, p.verse);
+    final moved = p.elsewhere;
+    final own =
+        _bible?.text(p.book, p.chapter, p.verse) ??
+        (moved == null
+            ? null
+            : _bible?.text(moved.book, moved.chapter, moved.verse));
     if (own != null) return (text: own, source: bible);
     return (
       text: _fallback?.text(p.book, p.chapter, p.verse) ?? '',
       source: bibleInfo(defaultBibleId),
     );
+  }
+
+  /// Where the chosen Bible prints a verse.
+  VersePlace placeInBible(VersePlace p) {
+    final moved = p.elsewhere;
+    if (moved == null || _bible?.text(p.book, p.chapter, p.verse) != null) {
+      return p;
+    }
+    return moved;
   }
 
   /// The chosen Bible, to read from beginning to end.
@@ -134,26 +152,7 @@ class AppState extends ChangeNotifier {
   Future<void> setReadingPlace(String book, int chapter) =>
       _prefs.setString('reading', '$book-$chapter');
 
-  Future<void> start() async {
-    await _loadBible();
-    await _publish();
-  }
-
-  Future<void> _loadBible() async {
-    _fallback ??= await bibles.load(defaultBibleId);
-    final id = bible.id;
-    if (id == defaultBibleId) {
-      _bible = _fallback;
-      return;
-    }
-    try {
-      _bible = await bibles.load(id);
-    } on Exception {
-      // An unreadable download is removed, so the default Bible takes over.
-      if (!bible.isBuiltIn) await bibles.remove(bibleInfo(id));
-      _bible = _fallback;
-    }
-  }
+  Future<void> start() => setBible(bible);
 
   Future<void> _set(String key, String value) async {
     await _prefs.setString(key, value);
@@ -165,8 +164,24 @@ class AppState extends ChangeNotifier {
   Future<void> setColor(String id) => _set('theme', id);
 
   Future<void> setBible(BibleInfo info) async {
-    await _prefs.setString('bible', info.id);
-    await _loadBible();
+    // Loading takes a moment. If another Bible is chosen meanwhile, that later
+    // choice counts, and the text and its name always change together.
+    final request = ++_bibleRequest;
+    var chosen = info;
+    final fallback = _fallback ??= await bibles.load(defaultBibleId);
+    var loaded = fallback;
+    if (info.id != defaultBibleId) {
+      try {
+        loaded = await bibles.load(info.id);
+      } on Exception {
+        // An unreadable download is removed, so the default Bible takes over.
+        if (!info.isBuiltIn) await bibles.remove(info);
+        chosen = bibleInfo(defaultBibleId);
+      }
+    }
+    if (request != _bibleRequest) return;
+    _bible = loaded;
+    await _prefs.setString('bible', chosen.id);
     notifyListeners();
     await _publish();
   }

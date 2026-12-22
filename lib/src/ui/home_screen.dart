@@ -24,17 +24,11 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+class _HomeScreenState extends State<HomeScreen> {
   final _pages = PageController(viewportFraction: .88);
   StreamSubscription<String>? _opened;
   AppState? _state;
   String? _wanted;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
 
   @override
   void didChangeDependencies() {
@@ -47,13 +41,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
-    if (lifecycle == AppLifecycleState.resumed) _state?.access.refresh();
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _opened?.cancel();
     _pages.dispose();
     super.dispose();
@@ -90,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       body: SafeArea(
         child: Column(
           children: [
-            Padding(
+            _Steady(
               padding: const EdgeInsets.fromLTRB(24, 12, 12, 8),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,15 +119,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
             if (open)
-              Pills(
-                padding: const EdgeInsets.only(left: 24, right: 16),
-                options: const {allTopics: 'All', ...topics},
-                chosen: state.topic,
-                onChosen: (t) {
-                  setState(() => _wanted = null);
-                  state.setTopic(t);
-                  if (_pages.hasClients) _pages.jumpToPage(0);
-                },
+              _Steady(
+                padding: EdgeInsets.zero,
+                child: Pills(
+                  padding: const EdgeInsets.only(left: 24, right: 16),
+                  options: const {allTopics: 'All', ...topics},
+                  chosen: state.topic,
+                  onChosen: (t) {
+                    setState(() => _wanted = null);
+                    state.setTopic(t);
+                    if (_pages.hasClients) _pages.jumpToPage(0);
+                  },
+                ),
               ),
             Expanded(
               child: PageView.builder(
@@ -158,7 +149,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
               ),
             ),
-            Padding(
+            _Steady(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               child: Row(
                 children: [
@@ -224,6 +215,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   static String _daysLeft(int days) =>
       days == 1 ? '1 free day left' : '$days free days left';
+}
+
+/// The parts around the cards grow only to 1.6 times their size, so that at
+/// the largest text sizes there is still room for the card, which scrolls.
+class _Steady extends StatelessWidget {
+  const _Steady({required this.padding, required this.child});
+  final EdgeInsets padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: padding,
+    child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.6, child: child),
+  );
 }
 
 /// A small tile under the cards.

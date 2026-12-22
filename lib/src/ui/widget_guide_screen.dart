@@ -13,7 +13,10 @@ class WidgetGuideScreen extends StatelessWidget {
       'Touch and hold an empty part of your Home Screen',
       'Keep holding until the apps start to move.',
     ),
-    ('Tap Edit in the top corner', 'Then tap Add Widget.'),
+    (
+      'Tap Edit in the top corner',
+      'Then tap Add Widget. On iOS 17, tap the + button instead.',
+    ),
     (
       'Search for this app',
       'Swipe to see the small, medium and large sizes, then tap Add Widget.',

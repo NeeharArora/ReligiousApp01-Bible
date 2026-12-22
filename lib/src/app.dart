@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
@@ -9,9 +11,45 @@ import 'ui/unlock_screen.dart';
 /// The name under the icon and in the App Store.
 const appName = 'Daily Bible 4u';
 
-class VerseApp extends StatelessWidget {
+class VerseApp extends StatefulWidget {
   const VerseApp({super.key, required this.state});
   final AppState state;
+
+  @override
+  State<VerseApp> createState() => _VerseAppState();
+}
+
+class _VerseAppState extends State<VerseApp> with WidgetsBindingObserver {
+  AppState get state => widget.state;
+  Timer? _trialEnd;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    state.access.addListener(_waitForTrialEnd);
+    _waitForTrialEnd();
+  }
+
+  @override
+  void dispose() {
+    _trialEnd?.cancel();
+    state.access.removeListener(_waitForTrialEnd);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
+    if (lifecycle == AppLifecycleState.resumed) state.access.refresh();
+  }
+
+  /// Locks the app on time, also when it stays open.
+  void _waitForTrialEnd() {
+    _trialEnd?.cancel();
+    final left = state.access.trialTimeLeft;
+    _trialEnd = left == null ? null : Timer(left, state.access.timeIsUp);
+  }
 
   @override
   Widget build(BuildContext context) => AppScope(

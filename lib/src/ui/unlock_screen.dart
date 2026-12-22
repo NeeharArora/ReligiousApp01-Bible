@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../services/access.dart';
 import '../services/shop.dart';
+import 'help_screen.dart';
 import 'modules.dart';
 import 'settings_screen.dart';
 
@@ -189,6 +190,11 @@ class _UnlockScreenState extends State<UnlockScreen> {
           onPressed: () => openScreen(context, const PrivacyScreen()),
           child: const Text('Privacy'),
         ),
+        if (HelpScreen.isReady)
+          TextButton(
+            onPressed: () => openScreen(context, const HelpScreen()),
+            child: const Text('Help and contact'),
+          ),
         if (shop.isSimulated)
           Text(
             'Test version: no real purchase is made.',

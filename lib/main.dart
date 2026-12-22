@@ -25,7 +25,7 @@ Future<void> main() async {
   final support = await getApplicationSupportDirectory();
   final Shop shop = _simulatedShop ? SimulatedShop() : AppStoreShop();
   final access = Access(prefs, shop, KeychainTrialMemory());
-  await shop.start();
+  await access.start();
   final state = AppState(
     prefs: prefs,
     verses: await loadVerses(rootBundle),

@@ -222,7 +222,7 @@ class WallpaperSteps extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(28, 0, 28, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,

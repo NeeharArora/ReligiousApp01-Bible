@@ -67,6 +67,24 @@ void main() {
     await back();
     await tester.tap(find.byTooltip('Settings'));
     await picture('6-colors');
+
+    // The two pictures that Apple asks for with the in-app purchases.
+    Future<void> purchaseScreen(String entry, String name) async {
+      runApp(const SizedBox());
+      await settle();
+      await app.main();
+      await settle();
+      await tester.tap(find.text(entry));
+      await picture(name);
+    }
+
+    await prefs.clear();
+    await purchaseScreen('Everything is free for 7 days', '7-trial');
+    await prefs.setInt(
+      'trial_started_at',
+      DateTime.now().millisecondsSinceEpoch,
+    );
+    await purchaseScreen('7 free days left', '8-buy');
     await server.close();
   });
 }

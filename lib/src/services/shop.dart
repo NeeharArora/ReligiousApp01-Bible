@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart';
 
 /// Product ids to create in App Store Connect. Both are non-consumable.
 /// The trial must be free and named "7-day Trial" (App Store rule 3.1.1).
@@ -28,6 +30,9 @@ class ShopException implements Exception {
 abstract class Shop {
   Future<void> Function(ShopPurchase purchase)? onPurchase;
 
+  /// Called when Apple has taken a purchase back, for example after a refund.
+  Future<void> Function(ShopProduct product)? onRefund;
+
   /// Shown to the person when something they started did not finish.
   void Function(String message)? onProblem;
 
@@ -42,6 +47,35 @@ abstract class Shop {
   Future<void> buy(ShopProduct product);
 
   Future<void> restore();
+
+  /// Looks up, without asking for a password, what Apple has on record. It
+  /// finds purchases after a new installation, and refunds. Without an answer
+  /// from Apple nothing changes.
+  Future<void> check();
+}
+
+/// What a list of Apple's transactions says about one product.
+enum Standing { unknown, owned, refunded }
+
+/// Refunded only when every purchase of the product was taken back, because a
+/// person can buy it again after a refund.
+Standing standingOf(Iterable<String?> transactionsAsJson) {
+  var standing = Standing.unknown;
+  for (final json in transactionsAsJson) {
+    if (!isRevoked(json)) return Standing.owned;
+    standing = Standing.refunded;
+  }
+  return standing;
+}
+
+/// Whether Apple marked this transaction as refunded or taken back.
+bool isRevoked(String? transactionAsJson) {
+  try {
+    final data = jsonDecode(transactionAsJson ?? '');
+    return data is Map && data['revocationDate'] != null;
+  } on FormatException {
+    return false;
+  }
 }
 
 /// Talks to Apple's App Store.
@@ -66,6 +100,11 @@ class AppStoreShop extends Shop {
       switch (p.status) {
         case PurchaseStatus.purchased:
         case PurchaseStatus.restored:
+          // A refund also arrives here, as a change to the old purchase.
+          if (isRevoked(p.verificationData.localVerificationData)) {
+            await check();
+            break;
+          }
           for (final product in ShopProduct.values) {
             if (product.id != p.productID) continue;
             final millis = int.tryParse(p.transactionDate ?? '');
@@ -117,6 +156,32 @@ class AppStoreShop extends Shop {
 
   @override
   Future<void> restore() => _store.restorePurchases();
+
+  @override
+  Future<void> check() async {
+    final List<SK2Transaction> all;
+    try {
+      all = await SK2Transaction.transactions();
+    } on Exception {
+      return;
+    }
+    for (final product in ShopProduct.values) {
+      final own = all.where((t) => t.productId == product.id);
+      switch (standingOf(own.map((t) => t.jsonRepresentation))) {
+        case Standing.owned:
+          for (final t in own.where((t) => !isRevoked(t.jsonRepresentation))) {
+            final millis = int.tryParse(t.purchaseDate);
+            if (millis == null) continue;
+            final date = DateTime.fromMillisecondsSinceEpoch(millis);
+            await onPurchase?.call(ShopPurchase(product, date));
+          }
+        case Standing.refunded:
+          await onRefund?.call(product);
+        case Standing.unknown:
+          break;
+      }
+    }
+  }
 }
 
 /// Stands in for the App Store until there is a paid Apple Developer account.
@@ -127,19 +192,32 @@ class SimulatedShop extends Shop {
   final DateTime Function() _clock;
   final _owned = <ShopProduct, DateTime>{};
 
+  /// Set only to photograph the purchase screens for Apple's reviewers.
+  static const _shownPrice = String.fromEnvironment('SHOWN_PRICE');
+
   @override
-  bool get isSimulated => true;
+  bool get isSimulated => _shownPrice == '';
 
   @override
   Future<void> start() async {}
 
   @override
-  Future<String?> unlockPrice() async => 'Test price';
+  Future<String?> unlockPrice() async =>
+      _shownPrice == '' ? 'Test price' : _shownPrice;
 
   @override
   Future<void> buy(ShopProduct product) async {
     final date = _owned.putIfAbsent(product, _clock);
     await onPurchase?.call(ShopPurchase(product, date));
+  }
+
+  @override
+  Future<void> check() => restore();
+
+  /// For tests: what happens when Apple gives the money back.
+  Future<void> refund(ShopProduct product) async {
+    _owned.remove(product);
+    await onRefund?.call(product);
   }
 
   @override

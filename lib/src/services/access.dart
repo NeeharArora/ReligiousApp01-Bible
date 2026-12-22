@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -26,6 +28,7 @@ class Access extends ChangeNotifier {
   Access(this._prefs, this.shop, this._memory, {DateTime Function()? clock})
     : _clock = clock ?? DateTime.now {
     shop.onPurchase = _record;
+    shop.onRefund = _takeBack;
   }
 
   static const _trialKey = 'trial_started_at';
@@ -52,6 +55,10 @@ class Access extends ChangeNotifier {
   bool get isOpen =>
       level == AccessLevel.trial || level == AccessLevel.unlocked;
 
+  /// Until the app locks, while the trial is running.
+  Duration? get trialTimeLeft =>
+      level == AccessLevel.trial ? trialEndsAt!.difference(_clock()) : null;
+
   /// Whole or part days left, so the last day still reads "1 day".
   int get trialDaysLeft {
     final end = trialEndsAt;
@@ -60,20 +67,51 @@ class Access extends ChangeNotifier {
     return left.isNegative ? 0 : (left.inMinutes / (24 * 60)).ceil();
   }
 
-  /// Called when the app returns to the front, because time may have run out.
-  void refresh() => notifyListeners();
+  /// Called when the app opens. After a new installation it brings back a
+  /// trial that was used before, so that nobody is promised it twice.
+  Future<void> start() async {
+    if (trialEndsAt == null) {
+      final kept = await _memory.recall();
+      if (kept != null) {
+        await _prefs.setInt(_trialKey, kept.millisecondsSinceEpoch);
+      }
+    }
+    await shop.start();
+    // Not waited for, so that the app opens at once, also without internet.
+    unawaited(shop.check());
+  }
+
+  /// Called when the app returns to the front, because time may have run out
+  /// or something may have been bought or refunded elsewhere.
+  void refresh() {
+    notifyListeners();
+    unawaited(shop.check());
+  }
+
+  /// Called when the free days run out while the app is open.
+  void timeIsUp() => notifyListeners();
+
+  Future<void> _takeBack(ShopProduct product) async {
+    if (product != ShopProduct.unlock) return;
+    if (!(_prefs.getBool(_unlockedKey) ?? false)) return;
+    await _prefs.setBool(_unlockedKey, false);
+    notifyListeners();
+  }
 
   Future<void> _record(ShopPurchase purchase) async {
     switch (purchase.product) {
       case ShopProduct.trial:
         // The earliest known date counts, so accepting the trial again after
         // a new installation cannot make it longer.
+        final before = trialEndsAt;
         final kept = await _memory.rememberOr(purchase.date);
         final start = kept.isBefore(purchase.date) ? kept : purchase.date;
         final date = start.millisecondsSinceEpoch;
         final known = _prefs.getInt(_trialKey);
         if (known == null || date < known) await _prefs.setInt(_trialKey, date);
+        if (trialEndsAt == before) return;
       case ShopProduct.unlock:
+        if (_prefs.getBool(_unlockedKey) ?? false) return;
         await _prefs.setBool(_unlockedKey, true);
     }
     notifyListeners();

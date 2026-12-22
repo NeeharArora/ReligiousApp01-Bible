@@ -27,6 +27,8 @@ class FakeTrialMemory implements TrialMemory {
   DateTime? kept;
   @override
   Future<DateTime> rememberOr(DateTime start) async => kept ??= start;
+  @override
+  Future<DateTime?> recall() async => kept;
 }
 
 class TestApp {
@@ -70,6 +72,7 @@ Future<TestApp> makeApp({
     widgets: widgets,
     clock: () => now,
   );
+  await access.start();
   await state.start();
   return TestApp(state, widgets, shop, directory);
 }

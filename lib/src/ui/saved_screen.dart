@@ -24,14 +24,13 @@ class SavedScreen extends StatelessWidget {
           Tile(
             key: ValueKey(place.id),
             padding: const EdgeInsets.fromLTRB(20, 16, 8, 18),
-            onTap: () => openScreen(
-              context,
-              BibleScreen(
-                book: place.book,
-                chapter: place.chapter,
-                verse: place.verse,
-              ),
-            ),
+            onTap: () {
+              final (:book, :chapter, :verse) = state.placeInBible(place).parts;
+              openScreen(
+                context,
+                BibleScreen(book: book, chapter: chapter, verse: verse),
+              );
+            },
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

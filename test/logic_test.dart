@@ -79,13 +79,58 @@ void main() {
       [for (final p in app.state.saved) p.reference],
       ['Romans 14:24', 'John 3:16'],
     );
-    // Only the World English Bible has Romans 14:24, so it fills in.
+    // The Berean Bible prints Romans 14:24-26 at 16:25-27.
     await app.state.setBible(bibleInfo('bsb'));
-    final shown = app.state.textAt(app.state.saved.first);
-    expect(shown.text, isNotEmpty);
-    expect(shown.source.id, 'web');
+    final place = app.state.saved.first;
+    expect(app.state.textAt(place).text, contains('able to strengthen you'));
+    expect(app.state.textAt(place).source.id, 'bsb');
+    expect(app.state.placeInBible(place).id, 'ROM-16-25');
     await app.state.toggleSaved('JHN-3-16');
     expect(app.state.saved, hasLength(1));
+  });
+
+  test('switching Bibles quickly keeps the last choice', () async {
+    final app = await makeApp();
+    final slow = app.state.setBible(bibleInfo('bsb'));
+    await app.state.setBible(bibleInfo('web'));
+    await slow;
+    final john = app.state.verses.firstWhere((v) => v.id == 'JHN-3-16');
+    expect(app.state.bible.id, 'web');
+    expect(app.state.textOf(john).text, contains('only born Son'));
+  });
+
+  test('every place in one built-in Bible can be shown in the other', () async {
+    final app = await makeApp();
+    final blank = <String>[];
+    for (final (from, to) in [('bsb', 'web'), ('web', 'bsb')]) {
+      await app.state.setBible(bibleInfo(from));
+      final source = app.state.openBible;
+      await app.state.setBible(bibleInfo(to));
+      for (final book in bookNames.keys) {
+        for (var c = 1; c <= source.chapterCount(book); c++) {
+          for (final (i, text) in source.chapter(book, c).indexed) {
+            final place = VersePlace(book, c, i + 1);
+            if (text.isEmpty || app.state.textAt(place).text.isNotEmpty) {
+              continue;
+            }
+            blank.add('$to ${place.id}');
+          }
+        }
+      }
+    }
+    expect(blank, isEmpty);
+  });
+
+  test('a card completes what a verse leaves open', () {
+    expect(cardText('for we walk,'), '…for we walk…');
+    expect(cardText('“Come to me. I will give.'), '“Come to me. I will give.”');
+    expect(cardText('you go by.”'), '“…you go by.”');
+    expect(cardText('and give you peace.’'), '‘…and give you peace.’');
+    expect(
+      cardText('High places. For the music director, on my strings.'),
+      'High places.',
+    );
+    expect(cardText('Jesus wept.'), 'Jesus wept.');
   });
 
   test('the widget carries the same verses in the same order', () async {
@@ -94,6 +139,15 @@ void main() {
       File('ios/VerseWidget/verses.json').readAsStringSync(),
     ) as List;
     expect([for (final w in widget) w['id']], [for (final v in verses) v.id]);
+    // The widget's texts come from tool/card_text.py, the cards' from Dart.
+    final app = await makeApp(saved: {'trial_started_at': startedToday});
+    for (final id in ['web', 'bsb']) {
+      await app.state.setBible(bibleInfo(id));
+      expect(
+        [for (final w in widget) w[id]],
+        [for (final v in verses) app.state.textOf(v).text],
+      );
+    }
   });
 
   test('the daily verse changes each day and repeats only after all', () {
@@ -141,9 +195,30 @@ void main() {
       final end = first.state.access.trialEndsAt;
       now = now.add(const Duration(days: 8));
       final second = await makeApp(memory: keychain);
+      expect(second.state.access.level, AccessLevel.ended);
       await second.shop.buy(ShopProduct.trial);
       expect(second.state.access.trialEndsAt, end);
       expect(second.state.access.level, AccessLevel.ended);
+    });
+
+    test('a refund locks the app again', () async {
+      final app = await makeApp();
+      await app.shop.buy(ShopProduct.trial);
+      await app.shop.buy(ShopProduct.unlock);
+      now = now.add(const Duration(days: 30));
+      await app.shop.refund(ShopProduct.unlock);
+      expect(app.state.access.level, AccessLevel.ended);
+      expect(app.widgets.published.last.openUntil, isNotNull);
+    });
+
+    test('Apple records are read as bought, refunded or unknown', () {
+      const bought = '{"productId":"full_unlock"}';
+      const refunded = '{"productId":"full_unlock","revocationDate":1}';
+      expect(standingOf([]), Standing.unknown);
+      expect(standingOf([refunded]), Standing.refunded);
+      expect(standingOf([refunded, bought]), Standing.owned);
+      expect(isRevoked(null), isFalse);
+      expect(isRevoked(''), isFalse);
     });
 
     test('paying unlocks for good and tells the widget', () async {

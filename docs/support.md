@@ -4,7 +4,7 @@ Answers to common questions. If yours is not here, write to us at the address be
 
 ## How do I add the widget?
 
-Touch and hold an empty part of your Home Screen. Tap Edit, then Add Widget, and search for the app. To change what the widget shows, touch and hold it and tap Edit Widget.
+Touch and hold an empty part of your Home Screen. Tap Edit, then Add Widget, and search for the app. On iOS 17, tap the + button instead of Edit. To change what the widget shows, touch and hold it and tap Edit Widget.
 
 ## How do I set a wallpaper?
 

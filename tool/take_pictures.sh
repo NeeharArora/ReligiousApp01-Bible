@@ -4,7 +4,7 @@ set -euo pipefail
 device=$1 folder=$2
 mkdir -p "$folder"
 xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
-flutter test integration_test/pictures_test.dart -d "$device" --dart-define=SIMULATED_SHOP=true &
+flutter test integration_test/pictures_test.dart -d "$device" --dart-define=SIMULATED_SHOP=true --dart-define='SHOWN_PRICE=$9.99' &
 test_run=$!
 while kill -0 "$test_run" 2>/dev/null; do
   name=$(curl -s --max-time 2 http://127.0.0.1:8127/ || true)
@@ -16,4 +16,4 @@ while kill -0 "$test_run" 2>/dev/null; do
   sleep 1
 done
 wait "$test_run"
-test "$(ls "$folder"/*.png | wc -l)" -eq 6
+test "$(ls "$folder"/*.png | wc -l)" -eq 8

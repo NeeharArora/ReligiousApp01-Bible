@@ -4,6 +4,7 @@ Usage: build_assets.py WEB.json BSB.json KJV.json (files made by usfm2json.py)
 Reads content/notes.txt (our notes) and content/gathered.json (made by gather.py).
 If the KJV file changes, copy its new size and hash into lib/src/data/bible.dart.
 """
+from card_text import card_text
 import json,os,hashlib,re,sys
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB,BSB,KJV=sys.argv[1:4]
@@ -37,7 +38,7 @@ for r in g:
     k=f"{r['book']} {r['ch']}:{r['v']}"; i=f"{r['book']}-{r['ch']}-{r['v']}"
     e=dict(id=i,book=r['book'],chapter=r['ch'],verse=r['v'],ref=r['ref'],topic=r['topic'],note=notes[k])
     if r['tyndale'] and r['span']<=15 and not pointer(r['tyndale'][1]): e['study']={'title':r['tyndale'][0].replace('Psalms ','Psalm '),'text':r['tyndale'][1]}
-    out.append(e); wid.append(dict(id=i,ref=r['ref'],topic=r['topic'],web=r['text']['web'],bsb=r['text']['bsb']))
+    out.append(e); wid.append(dict(id=i,ref=r['ref'],topic=r['topic'],web=card_text(r['text']['web']),bsb=card_text(r['text']['bsb'])))
 assert all(w['web'] and w['bsb'] for w in wid)
 json.dump(out,open(R+'/assets/verses.json','w'),ensure_ascii=False,indent=1)
 json.dump(wid,open(R+'/ios/VerseWidget/verses.json','w'),ensure_ascii=False,indent=1)

@@ -10,6 +10,8 @@ import '../data/bible.dart';
 
 /// Where downloadable Bibles are hosted, for example `https://example.com/bibles`.
 /// Set with `--dart-define=BIBLE_HOST=...`. Empty until a host is chosen.
+/// Once it is set, the privacy policy must say that the host sees the person's
+/// internet address.
 const bibleHost = String.fromEnvironment('BIBLE_HOST');
 
 class DownloadException implements Exception {

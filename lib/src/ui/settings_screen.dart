@@ -4,6 +4,7 @@ import '../app_state.dart';
 import '../services/access.dart';
 import 'bible_list.dart';
 import 'card_theme.dart';
+import 'help_screen.dart';
 import 'modules.dart';
 import 'unlock_screen.dart';
 import 'verse_card.dart';
@@ -67,6 +68,12 @@ class SettingsScreen extends StatelessWidget {
           detail: 'Trial, purchase and restore',
           onTap: () => openScreen(context, const UnlockScreen()),
         ),
+        if (HelpScreen.isReady)
+          LinkTile(
+            icon: Icons.mail_rounded,
+            label: 'Help and contact',
+            onTap: () => openScreen(context, const HelpScreen()),
+          ),
         LinkTile(
           icon: Icons.privacy_tip_rounded,
           label: 'Privacy',
@@ -118,12 +125,6 @@ const privacyPolicy = [
     'Photos',
     'If you save a wallpaper, the app asks to add it to your photos. It cannot '
         'see the photos you already have.',
-  ),
-  (
-    'Bible downloads',
-    'If you download a Bible, the server that sends the file sees your '
-        'internet address, as any website does. We do not use it to identify '
-        'you.',
   ),
   (
     'Writing to us',
