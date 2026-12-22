@@ -78,6 +78,8 @@ jobs:
       - name: Take the App Store pictures
         if: inputs.simulator
         run: |
+          # The App Store version has no study notes, so its pictures show none.
+          python3 tool/remove_study_notes.py
           tool/take_pictures.sh "$DEVICE" out/pictures
           # Also printed as text, because not every tool can download artifacts.
           for f in out/pictures/*.png; do
