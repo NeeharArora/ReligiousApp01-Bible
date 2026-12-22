@@ -1,4 +1,4 @@
-# Verse Cards (placeholder name)
+# Daily Bible 4u
 
 A Flutter app for iPhone: swipeable Bible verse cards with an explanation on the back, a Home Screen
 widget, and wallpapers. Android has not been started.
@@ -21,7 +21,6 @@ widget, and wallpapers. Android has not been started.
 
 The [App Store launch kit](https://claude.ai/artifact/4TL1eKTfZ9BHVmo9j8uoA1) has every step and all App Store texts.
 
-- `tool/set_identity.py` sets the real name and ids. Run it once, before the first upload.
 - "Send to App Store Connect" signs and uploads the app. It leaves the study notes out unless their owners have agreed.
 - `tool/build_site.py` makes the public privacy and support pages.
 

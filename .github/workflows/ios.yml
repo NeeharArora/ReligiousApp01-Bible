@@ -71,10 +71,10 @@ jobs:
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" build/ios/iphonesimulator/Runner.app
-          xcrun simctl launch "$device" com.example.verseApp
+          xcrun simctl launch "$device" com.dailybible4u.app
           sleep 20
           # Fails if the app closed by itself after opening.
-          xcrun simctl spawn "$device" launchctl list | grep com.example.verseApp
+          xcrun simctl spawn "$device" launchctl list | grep com.dailybible4u.app
       - name: Take the App Store pictures
         if: inputs.simulator
         run: |

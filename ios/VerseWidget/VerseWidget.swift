@@ -3,7 +3,7 @@ import SwiftUI
 import WidgetKit
 
 /// Must match `appGroup` in `widget_bridge.dart` and both entitlements files.
-private let appGroup = "group.com.example.verseApp"
+private let appGroup = "group.com.dailybible4u.app"
 
 // MARK: - Choices in "Edit Widget"
 

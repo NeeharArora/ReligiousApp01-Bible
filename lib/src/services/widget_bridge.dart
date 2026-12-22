@@ -6,7 +6,7 @@ import 'package:home_widget/home_widget.dart';
 
 /// Must match the App Group in both `.entitlements` files and in
 /// `VerseWidget.swift`.
-const appGroup = 'group.com.example.verseApp';
+const appGroup = 'group.com.dailybible4u.app';
 
 /// What the Home Screen widget needs to know from the app.
 class WidgetSnapshot {

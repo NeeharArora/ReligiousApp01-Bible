@@ -6,8 +6,8 @@ import 'ui/home_screen.dart';
 import 'ui/modules.dart';
 import 'ui/unlock_screen.dart';
 
-/// Placeholder until the app has a name.
-const appName = 'Verse Cards';
+/// The name under the icon and in the App Store.
+const appName = 'Daily Bible 4u';
 
 class VerseApp extends StatelessWidget {
   const VerseApp({super.key, required this.state});

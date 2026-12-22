@@ -4,7 +4,7 @@
 <dict>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.example.verseApp</string>
+		<string>group.com.dailybible4u.app</string>
 	</array>
 </dict>
 </plist>
