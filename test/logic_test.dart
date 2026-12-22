@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:verse_app/src/app_state.dart';
 import 'package:verse_app/src/data/bible.dart';
+import 'package:verse_app/src/data/books.dart';
 import 'package:verse_app/src/data/content.dart';
 import 'package:verse_app/src/services/access.dart';
 import 'package:verse_app/src/services/bible_store.dart';
@@ -25,8 +26,8 @@ void main() {
     'every card has text in both built-in Bibles, a note and a topic',
     () async {
       final verses = await loadVerses(rootBundle);
-      expect(verses, hasLength(100));
-      expect({for (final v in verses) v.id}, hasLength(100));
+      expect(verses, hasLength(300));
+      expect({for (final v in verses) v.id}, hasLength(300));
       for (final info in bibleCatalog.where((b) => b.isBuiltIn)) {
         final bible = Bible.parse(
           await rootBundle.loadString('assets/bibles/${info.id}.json'),
@@ -46,6 +47,47 @@ void main() {
     },
   );
 
+  test('both built-in Bibles are complete', () async {
+    for (final info in bibleCatalog.where((b) => b.isBuiltIn)) {
+      final bible = Bible.parse(
+        await rootBundle.loadString('assets/bibles/${info.id}.json'),
+      );
+      var chapters = 0, words = 0, empty = 0;
+      for (final book in bookNames.keys) {
+        final count = bible.chapterCount(book);
+        expect(count, greaterThan(0), reason: '${info.id} $book');
+        chapters += count;
+        for (var c = 1; c <= count; c++) {
+          final verses = bible.chapter(book, c);
+          words += verses.join(' ').split(' ').length;
+          empty += verses.where((v) => v.isEmpty).length;
+        }
+      }
+      expect(chapters, 1189);
+      expect(words, greaterThan(650000));
+      // Verses that are not in the oldest manuscripts are left out.
+      expect(empty, lessThan(20));
+      expect(bible.psalmTitle(3), contains('Absalom'));
+    }
+  });
+
+  test('saved verses last, newest first, in any Bible', () async {
+    final app = await makeApp();
+    await app.state.toggleSaved('JHN-3-16');
+    await app.state.toggleSaved('ROM-14-24');
+    expect(
+      [for (final p in app.state.saved) p.reference],
+      ['Romans 14:24', 'John 3:16'],
+    );
+    // Only the World English Bible has Romans 14:24, so it fills in.
+    await app.state.setBible(bibleInfo('bsb'));
+    final shown = app.state.textAt(app.state.saved.first);
+    expect(shown.text, isNotEmpty);
+    expect(shown.source.id, 'web');
+    await app.state.toggleSaved('JHN-3-16');
+    expect(app.state.saved, hasLength(1));
+  });
+
   test('the widget carries the same verses in the same order', () async {
     final verses = await loadVerses(rootBundle);
     final widget = jsonDecode(
@@ -56,15 +98,15 @@ void main() {
 
   test('the daily verse changes each day and repeats only after all', () {
     final seen = {
-      for (var i = 0; i < 100; i++) dailyIndex(DateTime(2026, 1, 1 + i), 100),
+      for (var i = 0; i < 300; i++) dailyIndex(DateTime(2026, 1, 1 + i), 300),
     };
-    expect(seen, hasLength(100));
+    expect(seen, hasLength(300));
     expect(
-      dailyIndex(DateTime(2026, 5, 5, 0, 1), 100),
-      dailyIndex(DateTime(2026, 5, 5, 23, 59), 100),
+      dailyIndex(DateTime(2026, 5, 5, 0, 1), 300),
+      dailyIndex(DateTime(2026, 5, 5, 23, 59), 300),
     );
     // VerseWidget.swift must give the same answer for this date.
-    expect(dailyIndex(DateTime(2026, 12, 25), 100), 20812 * 37 % 100);
+    expect(dailyIndex(DateTime(2026, 12, 25), 300), 20812 * 37 % 300);
   });
 
   group('trial and payment', () {
@@ -75,7 +117,7 @@ void main() {
       expect(app.widgets.published.last.dailyOnly, isTrue);
 
       await app.shop.buy(ShopProduct.trial);
-      expect(app.state.deck, hasLength(100));
+      expect(app.state.deck, hasLength(300));
       expect(app.state.access.trialDaysLeft, 7);
       expect(app.widgets.published.last.dailyOnly, isFalse);
       expect(
@@ -138,7 +180,7 @@ void main() {
         await app.state.setBible(kjv);
         final john = app.state.verses.firstWhere((v) => v.id == 'JHN-3-16');
         expect(app.state.textOf(john).text, contains('only begotten Son'));
-        expect(app.widgets.published.last.downloadedTexts, hasLength(100));
+        expect(app.widgets.published.last.downloadedTexts, hasLength(300));
 
         await app.state.removeBible(kjv);
         expect(app.state.bible.id, defaultBibleId);

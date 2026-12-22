@@ -123,7 +123,7 @@ void main() {
     final app = await open(tester, saved: trial);
     await tester.tap(find.text('Peace'));
     await tester.pumpAndSettle();
-    expect(app.state.deck, hasLength(10));
+    expect(app.state.deck, hasLength(30));
     expect(app.state.deck.every((v) => v.topic == 'peace'), isTrue);
   });
 
@@ -161,6 +161,88 @@ void main() {
     app.widgets.opened.add('PSA-23-1');
     await tester.pumpAndSettle();
     expect(find.text('Psalm 23:1').hitTestable(), findsOne);
+  });
+
+  testWidgets('a whole Bible can be read, chapter by chapter', (tester) async {
+    final app = await open(tester, saved: trial);
+    await tester.tap(find.text('Bible'));
+    await tester.pumpAndSettle();
+    expect(find.text('John 1'), findsOne);
+    await shot(tester, '11_bible');
+    await tester.tap(find.text('Luke 24'));
+    await tester.pumpAndSettle();
+    expect(find.text('Luke 24'), findsOne);
+
+    await tester.tap(find.text('Luke 24'));
+    await tester.pumpAndSettle();
+    await shot(tester, '12_books');
+    await tester.tap(find.text('Old Testament'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Psalms'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Psalms'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('3'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3'));
+    await tester.pumpAndSettle();
+    expect(find.text('Psalm 3'), findsOne);
+    expect(find.textContaining('when he fled from Absalom'), findsOne);
+    expect(app.state.readingPlace, (book: 'PSA', chapter: 3));
+  });
+
+  testWidgets('verses are saved from a chapter and from a card', (
+    tester,
+  ) async {
+    final app = await open(tester, saved: {...trial, 'reading': 'JHN-3'});
+    final daily = app.state.dailyVerse;
+    await tester.tap(find.byTooltip('Save verse').first);
+    await tester.pumpAndSettle();
+    expect(app.state.isSaved(daily.id), isTrue);
+
+    await tester.tap(find.text('Bible'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.textContaining('only born Son').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('so loved the world'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open the card and explanation'), findsOne);
+    await shot(tester, '13_verse_actions');
+    await tester.tap(find.text('Save verse'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Saved'));
+    await tester.pumpAndSettle();
+    expect(find.text('John 3:16'), findsOne);
+    expect(find.text(daily.reference), findsOne);
+    await shot(tester, '14_saved');
+    await tester.tap(find.byTooltip('Remove from saved').first);
+    await tester.pumpAndSettle();
+    expect(app.state.isSaved('JHN-3-16'), isFalse);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('John 3:16'));
+    await tester.pumpAndSettle();
+    expect(find.text('John 3'), findsOne);
+    expect(find.textContaining('so loved the world').hitTestable(), findsOne);
+  });
+
+  testWidgets('reading and saving wait for the trial', (tester) async {
+    await open(tester);
+    expect(find.byTooltip('Save verse'), findsNothing);
+    await tester.tap(find.text('Bible'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start the 7-day Trial'), findsOne);
   });
 
   testWidgets('settings, guide and wallpapers', (tester) async {
@@ -243,6 +325,10 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bible'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('John 1'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });

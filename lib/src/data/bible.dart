@@ -44,22 +44,41 @@ const bibleCatalog = <BibleInfo>[
     abbreviation: 'KJV',
     description: 'Traditional English',
     downloadSha256:
-        '141066f6e0d3910e51d20bf231a8081f99357021e037cab410ddd5fe2f958cd3',
-    downloadBytes: 4207826,
+        '66366d082c956ee775abc4e421b29545d92b997750d97ee6e837dbbf6703fd11',
+    downloadBytes: 4214087,
   ),
 ];
 
 BibleInfo bibleInfo(String id) => bibleCatalog.firstWhere((b) => b.id == id);
 
 class Bible {
-  Bible._(this._books);
+  Bible._(this._books, this._titles, this._notes);
 
   factory Bible.parse(String source) {
     final json = jsonDecode(source) as Map<String, dynamic>;
-    return Bible._(json['books'] as Map<String, dynamic>);
+    return Bible._(
+      json['books'] as Map<String, dynamic>,
+      json['titles'] as Map<String, dynamic>? ?? const {},
+      json['notes'] as Map<String, dynamic>? ?? const {},
+    );
   }
 
   final Map<String, dynamic> _books;
+  final Map<String, dynamic> _titles;
+  final Map<String, dynamic> _notes;
+
+  int chapterCount(String book) => (_books[book] as List?)?.length ?? 0;
+
+  /// The verses of a chapter in order. A verse this Bible leaves out is empty.
+  List<String> chapter(String book, int number) =>
+      ((_books[book] as List)[number - 1] as List).cast<String>();
+
+  /// The old heading above a psalm, such as "A Psalm by David."
+  String? psalmTitle(int number) => _titles['$number'] as String?;
+
+  /// Why a verse is empty in this Bible.
+  String? note(String book, int chapter, int verse) =>
+      _notes['$book $chapter:$verse'] as String?;
 
   /// The verse text, or null when this Bible leaves the verse out.
   String? text(String book, int chapter, int verse) {

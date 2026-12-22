@@ -15,6 +15,8 @@ class VerseCard extends StatefulWidget {
     required this.source,
     required this.theme,
     required this.motif,
+    this.isSaved = false,
+    this.onSave,
   });
 
   final Verse verse;
@@ -22,6 +24,10 @@ class VerseCard extends StatefulWidget {
   final BibleInfo source;
   final VerseCardTheme theme;
   final Motif motif;
+  final bool isSaved;
+
+  /// Saves the verse or removes it. Without it the card has no save button.
+  final VoidCallback? onSave;
 
   @override
   State<VerseCard> createState() => _VerseCardState();
@@ -74,6 +80,8 @@ class _VerseCardState extends State<VerseCard>
                     source: widget.source,
                     theme: widget.theme,
                     motif: widget.motif,
+                    isSaved: widget.isSaved,
+                    onSave: widget.onSave,
                   ),
           );
         },
@@ -140,12 +148,16 @@ class _Front extends StatelessWidget {
     required this.source,
     required this.theme,
     required this.motif,
+    required this.isSaved,
+    required this.onSave,
   });
   final Verse verse;
   final String text;
   final BibleInfo source;
   final VerseCardTheme theme;
   final Motif motif;
+  final bool isSaved;
+  final VoidCallback? onSave;
 
   @override
   Widget build(BuildContext context) {
@@ -220,7 +232,19 @@ class _Front extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    if (onSave case final onSave?)
+                      IconButton(
+                        tooltip: isSaved ? 'Remove from saved' : 'Save verse',
+                        onPressed: onSave,
+                        color: theme.ink,
+                        icon: Icon(
+                          isSaved
+                              ? Icons.bookmark_rounded
+                              : Icons.bookmark_border_rounded,
+                          size: 28,
+                        ),
+                      ),
+                    const SizedBox(width: 6),
                     _Corner(
                       icon: Icons.add_rounded,
                       label: 'Show the explanation',

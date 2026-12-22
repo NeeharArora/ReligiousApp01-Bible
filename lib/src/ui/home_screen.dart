@@ -4,10 +4,13 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../data/books.dart';
 import '../data/content.dart';
 import '../services/access.dart';
+import 'bible_screen.dart';
 import 'card_theme.dart';
 import 'modules.dart';
+import 'saved_screen.dart';
 import 'settings_screen.dart';
 import 'unlock_screen.dart';
 import 'verse_card.dart';
@@ -58,7 +61,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _openVerse(String id) async {
     final state = _state!;
-    if (!state.verses.any((v) => v.id == id)) return;
+    final place = VersePlace.tryParse(id);
+    if (place == null || state.cardAt(place) == null) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
     if (!state.access.isOpen) return;
     // A verse outside the chosen topic is placed in front of the deck.
@@ -160,12 +164,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 children: [
                   Expanded(
                     child: _Shortcut(
+                      icon: Icons.menu_book_rounded,
+                      label: 'Bible',
+                      onTap: () {
+                        if (!open) return offer();
+                        final (:book, :chapter) = state.readingPlace;
+                        _push(BibleScreen(book: book, chapter: chapter));
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _Shortcut(
+                      icon: Icons.bookmark_rounded,
+                      label: 'Saved',
+                      onTap: () => open ? _push(const SavedScreen()) : offer(),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _Shortcut(
                       icon: Icons.widgets_rounded,
                       label: 'Widget',
                       onTap: () => _push(const WidgetGuideScreen()),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: _Shortcut(
                       icon: Icons.wallpaper_rounded,
@@ -193,6 +217,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       source: shown.source,
       theme: look.theme,
       motif: look.motif,
+      isSaved: state.isSaved(verse.id),
+      onSave: state.access.isOpen ? () => state.toggleSaved(verse.id) : null,
     );
   }
 
@@ -216,18 +242,17 @@ class _Shortcut extends StatelessWidget {
     button: true,
     child: Tile(
       onTap: onTap,
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+      child: Column(
         children: [
-          Icon(icon, size: 22),
-          const SizedBox(width: 10),
-          Flexible(
+          Icon(icon, size: 24),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
             child: Text(
               label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium,
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontSize: 13),
             ),
           ),
         ],
@@ -273,7 +298,7 @@ class _OfferCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
                 child: Text(
-                  'Open every card, topic, color and wallpaper. After 7 days '
+                  'Open every card, both full Bibles, saved verses and wallpapers. After 7 days '
                   'the app locks, and you can buy it once to keep it.',
                   style: TextStyle(fontSize: 18, height: 1.4, color: theme.ink),
                 ),

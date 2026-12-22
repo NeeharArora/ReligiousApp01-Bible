@@ -104,8 +104,9 @@ class PrivacyScreen extends StatelessWidget {
 const privacyPolicy = [
   (
     'What stays on your iPhone',
-    'Your choices, such as the Bible, topic and colors, and the date your free '
-        'trial started are saved only on your iPhone. We never receive them.',
+    'Your choices, your saved verses, the chapter you read last and the date '
+        'your free trial started are kept only on your iPhone. We never '
+        'receive them.',
   ),
   (
     'Purchases',
@@ -127,8 +128,8 @@ const privacyPolicy = [
   (
     'Sharing and deleting',
     'There are no ads, accounts, trackers or analytics, so there is nothing to '
-        'share. Deleting the app removes your choices. Your iPhone may keep '
-        'the trial date so that the trial is used once.',
+        'share. Deleting the app removes your choices and saved verses. '
+        'Your iPhone may keep the trial date so that the trial is used once.',
   ),
 ];
 

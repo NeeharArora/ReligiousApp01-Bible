@@ -133,6 +133,11 @@ class _UnlockScreenState extends State<UnlockScreen> {
                   Icons.style_rounded,
                   'All verse cards, topics and explanations',
                 ),
+                const _Point(
+                  Icons.menu_book_rounded,
+                  'Two complete Bibles, to read without internet',
+                ),
+                const _Point(Icons.bookmark_rounded, 'Your saved verses'),
                 const _Point(Icons.widgets_rounded, 'The Home Screen widget'),
                 const _Point(
                   Icons.wallpaper_rounded,
@@ -144,7 +149,7 @@ class _UnlockScreenState extends State<UnlockScreen> {
                 ),
                 if (AppScope.of(context).bibles.canDownload)
                   const _Point(
-                    Icons.menu_book_rounded,
+                    Icons.download_rounded,
                     'More Bibles to download',
                   ),
               ],
@@ -156,8 +161,9 @@ class _UnlockScreenState extends State<UnlockScreen> {
                   ? 'The price could not be loaded from the App Store. Check '
                         'your connection and try again.'
                   : price != null && level == AccessLevel.notStarted
-                  ? 'After 7 days the whole app locks: every verse, '
-                        'explanation and wallpaper, and the widget. To keep '
+                  ? 'After 7 days the whole app locks: every verse and '
+                        'explanation, both Bibles, your saved verses, the '
+                        'wallpapers and the widget. To keep '
                         'it all, you pay $price once. It is not a '
                         'subscription, and you are never charged '
                         'automatically.\n\nApple asks you to confirm the free '

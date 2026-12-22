@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/bible.dart';
+import 'data/books.dart';
 import 'data/content.dart';
 import 'services/access.dart';
 import 'services/bible_store.dart';
@@ -81,14 +82,57 @@ class AppState extends ChangeNotifier {
 
   /// The verse text and the Bible it came from. When the chosen Bible leaves
   /// a verse out, the default Bible fills in and is named on the card.
-  ({String text, BibleInfo source}) textOf(Verse v) {
-    final own = _bible?.text(v.book, v.chapter, v.number);
+  ({String text, BibleInfo source}) textOf(Verse v) =>
+      textAt(VersePlace(v.book, v.chapter, v.number));
+
+  ({String text, BibleInfo source}) textAt(VersePlace p) {
+    final own = _bible?.text(p.book, p.chapter, p.verse);
     if (own != null) return (text: own, source: bible);
     return (
-      text: _fallback?.text(v.book, v.chapter, v.number) ?? '',
+      text: _fallback?.text(p.book, p.chapter, p.verse) ?? '',
       source: bibleInfo(defaultBibleId),
     );
   }
+
+  /// The chosen Bible, to read from beginning to end.
+  Bible get openBible => _bible!;
+
+  /// The card for a place in the Bible, when there is one.
+  Verse? cardAt(VersePlace p) {
+    for (final v in verses) {
+      if (v.id == p.id) return v;
+    }
+    return null;
+  }
+
+  /// Saved verses, the newest first. They are kept only on the phone.
+  List<VersePlace> get saved => [
+    for (final id in _savedIds.reversed) ?VersePlace.tryParse(id),
+  ];
+
+  List<String> get _savedIds => _prefs.getStringList('saved') ?? const [];
+
+  bool isSaved(String id) => _savedIds.contains(id);
+
+  Future<void> toggleSaved(String id) async {
+    final ids = _savedIds;
+    await _prefs.setStringList('saved', [
+      ...ids.where((other) => other != id),
+      if (!ids.contains(id)) id,
+    ]);
+    notifyListeners();
+  }
+
+  /// The chapter that was open last.
+  ({String book, int chapter}) get readingPlace {
+    final place = VersePlace.tryParse('${_prefs.getString('reading')}-1');
+    return place == null
+        ? (book: 'JHN', chapter: 1)
+        : (book: place.book, chapter: place.chapter);
+  }
+
+  Future<void> setReadingPlace(String book, int chapter) =>
+      _prefs.setString('reading', '$book-$chapter');
 
   Future<void> start() async {
     await _loadBible();
