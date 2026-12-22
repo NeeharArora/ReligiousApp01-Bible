@@ -158,13 +158,14 @@ class SourcesScreen extends StatelessWidget {
               'Concise Commentary on the Whole Bible, which is in the public '
               'domain.',
         ),
-        part(
-          'Study notes',
-          '$studyNoteCredit The wording is unchanged; formatting and links '
-              'have been removed.\n\n'
-              'https://creativecommons.org/licenses/by-sa/4.0/\n'
-              'https://github.com/BibleAquifer/AquiferOpenStudyNotes',
-        ),
+        if (AppScope.of(context).verses.any((v) => v.study != null))
+          part(
+            'Study notes',
+            '$studyNoteCredit The wording is unchanged; formatting and links '
+                'have been removed.\n\n'
+                'https://creativecommons.org/licenses/by-sa/4.0/\n'
+                'https://github.com/BibleAquifer/AquiferOpenStudyNotes',
+          ),
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(

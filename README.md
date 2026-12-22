@@ -4,7 +4,7 @@ A Flutter app for iPhone: swipeable Bible verse cards with an explanation on the
 widget, and wallpapers. Android has not been started.
 
 - `lib/` is the app. `ios/VerseWidget/` is the widget, written in Swift.
-- `content/notes.txt` holds our own notes. Run `tool/build_assets.py` after changing them.
+- `content/verses.txt` lists the cards by topic, and `content/notes.txt` holds our own notes. Run `tool/build_assets.py` after changing them.
 - `downloads/` holds Bibles that people can download from Settings.
 
 ## Build
@@ -17,13 +17,13 @@ widget, and wallpapers. Android has not been started.
 | `SIMULATED_SHOP=true` | Pretend purchases for testing. Never use it for an App Store build. |
 | `BIBLE_HOST=https://…` | Folder that holds the downloadable Bibles. Empty turns downloads off. |
 
-## Before release
+## Release
 
-- Replace the placeholder name, `com.example` ids and the `group.com.example.verseApp` App Group.
-- Create `trial_7day` (free, named "7-day Trial") and `full_unlock` in App Store Connect, both non-consumable.
-- Publish `docs/privacy-policy.md` with a contact address, and enter its link in App Store Connect.
-- Get Tyndale's written agreement that the study notes may ship in an App Store app.
-- Have the notes in `content/notes.txt` reviewed.
+[docs/store/upload-guide.md](docs/store/upload-guide.md) has every step, and `docs/store/listing.md` has the App Store texts.
+
+- `tool/set_identity.py` sets the real name and ids. Run it once, before the first upload.
+- "Send to App Store Connect" signs and uploads the app. It leaves the study notes out unless their owners have agreed.
+- `tool/build_site.py` makes the public privacy and support pages.
 
 ## Sources
 

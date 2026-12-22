@@ -65,20 +65,29 @@ jobs:
         if: inputs.simulator
         run: |
           flutter build ios --simulator --debug $DEFINES
-          device=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for r in sorted(d) if 'iOS' in r for x in d[r] if 'iPhone' in x['name']][-1])")
+          # The largest iPhone has the picture size that the App Store asks for.
+          device=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for r in sorted(d) if 'iOS' in r for x in d[r] if 'Pro Max' in x['name']][-1])")
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device"
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" build/ios/iphonesimulator/Runner.app
           xcrun simctl launch "$device" com.example.verseApp
           sleep 20
-          xcrun simctl io "$device" screenshot out/simulator.png
-          sips -Z 900 -s format jpeg -s formatOptions 50 out/simulator.png --out out/small.jpg
-          echo "PICTURE $(base64 -i out/small.jpg | tr -d '\n')"
           # Fails if the app closed by itself after opening.
           xcrun simctl spawn "$device" launchctl list | grep com.example.verseApp
+      - name: Take the App Store pictures
+        if: inputs.simulator
+        run: |
+          tool/take_pictures.sh "$DEVICE" out/pictures
+          # Also printed as text, because not every tool can download artifacts.
+          for f in out/pictures/*.png; do
+            sips -s format jpeg -s formatOptions 85 "$f" --out out/p.jpg > /dev/null
+            base64 -i out/p.jpg | tr -d '\n' | fold -w 60000 | sed "s/^/DATA $(basename "$f" .png) /"
+            echo
+          done
       - uses: actions/upload-artifact@v4
         if: always() && inputs.simulator
         with:
-          name: simulator-screenshot
-          path: out/simulator.png
+          name: app-store-pictures
+          path: out/pictures
           if-no-files-found: ignore
