@@ -10,6 +10,7 @@ import 'src/app_state.dart';
 import 'src/data/content.dart';
 import 'src/services/access.dart';
 import 'src/services/bible_store.dart';
+import 'src/services/first_open.dart';
 import 'src/services/shop.dart';
 import 'src/services/widget_bridge.dart';
 
@@ -23,7 +24,8 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final support = await getApplicationSupportDirectory();
   final Shop shop = _simulatedShop ? SimulatedShop() : AppStoreShop();
-  final access = Access(prefs, shop);
+  final access = Access(prefs, shop, KeychainFirstOpen());
+  await access.start();
   await shop.start();
   final state = AppState(
     prefs: prefs,

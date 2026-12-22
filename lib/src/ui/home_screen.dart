@@ -1,17 +1,16 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../data/content.dart';
 import '../services/access.dart';
-import 'card_theme.dart';
 import 'modules.dart';
 import 'settings_screen.dart';
 import 'unlock_screen.dart';
 import 'verse_card.dart';
 import 'wallpaper_screen.dart';
+import 'welcome_sheet.dart';
 import 'widget_guide_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -39,6 +38,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final state = AppScope.of(context);
     if (_state == null) {
       _opened = state.widgets.openedVerses.listen(_openVerse);
+      if (!state.welcomed) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _welcome());
+      }
     }
     _state = state;
   }
@@ -56,6 +58,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  Future<void> _welcome() async {
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => const WelcomeSheet(),
+    );
+    await _state?.finishWelcome();
+  }
+
   Future<void> _openVerse(String id) async {
     final state = _state!;
     if (!state.verses.any((v) => v.id == id)) return;
@@ -67,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   List<Verse> _deck(AppState state) {
     final deck = state.deck;
-    if (_wanted == null || !state.access.isOpen) return deck;
+    if (_wanted == null) return deck;
     final first = state.verses.firstWhere((v) => v.id == _wanted);
     return [first, ...deck.where((v) => v != first)];
   }
@@ -78,7 +91,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final deck = _deck(state);
-    final open = state.access.isOpen;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -93,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          open ? 'Verses' : "Today's verse",
+                          'Verses',
                           style: Theme.of(context).textTheme.headlineMedium,
                         ),
                         if (state.access.level == AccessLevel.trial)
@@ -119,30 +131,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ],
               ),
             ),
-            if (open)
-              Pills(
-                padding: const EdgeInsets.only(left: 24, right: 16),
-                options: const {allTopics: 'All', ...topics},
-                chosen: state.topic,
-                onChosen: (t) {
-                  setState(() => _wanted = null);
-                  state.setTopic(t);
-                  if (_pages.hasClients) _pages.jumpToPage(0);
-                },
-              ),
+            Pills(
+              padding: const EdgeInsets.only(left: 24, right: 16),
+              options: const {allTopics: 'All', ...topics},
+              chosen: state.topic,
+              onChosen: (t) {
+                setState(() => _wanted = null);
+                state.setTopic(t);
+                if (_pages.hasClients) _pages.jumpToPage(0);
+              },
+            ),
             Expanded(
               child: PageView.builder(
                 controller: _pages,
-                itemCount: open ? deck.length : 2,
+                itemCount: deck.length,
                 itemBuilder: (context, i) => Padding(
                   padding: const EdgeInsets.fromLTRB(6, 16, 6, 20),
-                  child: i < deck.length
-                      ? _card(state, deck[i])
-                      : _LockedCard(
-                          theme: state.theme,
-                          level: state.access.level,
-                          onTap: () => _push(const UnlockScreen()),
-                        ),
+                  child: _card(state, deck[i]),
                 ),
               ),
             ),
@@ -162,9 +167,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     child: _Shortcut(
                       icon: Icons.wallpaper_rounded,
                       label: 'Wallpapers',
-                      onTap: () => _push(
-                        open ? const WallpaperScreen() : const UnlockScreen(),
-                      ),
+                      onTap: () => _push(const WallpaperScreen()),
                     ),
                   ),
                 ],
@@ -190,7 +193,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   static String _daysLeft(int days) =>
-      days == 1 ? '1 day left in your trial' : '$days days left in your trial';
+      days == 1 ? '1 free day left' : '$days free days left';
 }
 
 /// A small tile under the cards.
@@ -227,84 +230,4 @@ class _Shortcut extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _LockedCard extends StatelessWidget {
-  const _LockedCard({
-    required this.theme,
-    required this.level,
-    required this.onTap,
-  });
-  final VerseCardTheme theme;
-  final AccessLevel level;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ended = level == AccessLevel.ended;
-    return LayoutBuilder(
-      builder: (context, box) => DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: theme.gradient,
-          borderRadius: BorderRadius.circular(30),
-        ),
-        child: SingleChildScrollView(
-          primary: false,
-          padding: const EdgeInsets.all(28),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: math.max(0, box.maxHeight - 56),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.lock_rounded, size: 32, color: theme.accent),
-                    const SizedBox(height: 16),
-                    Text(
-                      ended
-                          ? 'Your trial has ended'
-                          : 'There are more cards to explore',
-                      style: TextStyle(
-                        fontSize: 34,
-                        height: 1.12,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -.7,
-                        color: theme.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      'A new verse is free every day. All cards, topics, '
-                      'colors and wallpapers open with '
-                      '${ended ? 'one payment' : 'the free trial'}.',
-                      style: TextStyle(
-                        fontSize: 17,
-                        height: 1.4,
-                        color: theme.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                  ],
-                ),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: theme.ink,
-                    foregroundColor: theme.bottom,
-                  ),
-                  onPressed: onTap,
-                  child: Text(
-                    ended ? 'Unlock everything' : 'See the free trial',
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

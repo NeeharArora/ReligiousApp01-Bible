@@ -66,14 +66,13 @@ class AppState extends ChangeNotifier {
   Verse get dailyVerse => verses[dailyIndex(_clock(), verses.length)];
 
   /// The verses of the chosen topic, or all of them.
-  List<Verse> get _pool => topic == allTopics || !access.isOpen
+  List<Verse> get _pool => topic == allTopics
       ? verses
       : verses.where((v) => v.topic == topic).toList();
 
   /// The cards to swipe through: today's verse first, then the rest.
   List<Verse> get deck {
     final daily = dailyVerse;
-    if (!access.isOpen) return [daily];
     final pool = _pool;
     final start = pool.indexOf(daily);
     if (start < 0) return pool;
@@ -175,11 +174,9 @@ class AppState extends ChangeNotifier {
       bibleLabel: bible.abbreviation,
       theme: color,
       topic: topic,
-      openUntil: switch (access.level) {
-        AccessLevel.unlocked => null,
-        AccessLevel.trial => access.trialEndsAt,
-        _ => DateTime.fromMillisecondsSinceEpoch(0),
-      },
+      openUntil: access.level == AccessLevel.unlocked
+          ? null
+          : access.trialEndsAt,
       downloadedTexts: bible.isBuiltIn
           ? null
           : {for (final v in verses) v.id: textOf(v).text},

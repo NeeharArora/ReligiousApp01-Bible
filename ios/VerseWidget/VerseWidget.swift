@@ -116,22 +116,16 @@ struct SharedChoices {
   let bibleLabel: String
   let topic: String
   let theme: String
-  /// When full access ends. `distantPast` means only the daily verse is open.
+  /// When the free days end. `distantFuture` means the app stays open.
   let openUntil: Date
   /// Texts by verse id, when the app uses a downloaded Bible.
   let texts: [String: String]
 
   static func load() -> SharedChoices {
     let store = UserDefaults(suiteName: appGroup)
-    let until = store?.string(forKey: "open_until")
-    let openUntil: Date
-    if until == "always" {
-      openUntil = .distantFuture
-    } else if let seconds = until.flatMap(TimeInterval.init), seconds > 0 {
-      openUntil = Date(timeIntervalSince1970: seconds)
-    } else {
-      openUntil = .distantPast
-    }
+    // Nothing saved yet means the app has not been opened, so nothing is locked.
+    let openUntil = store?.string(forKey: "open_until").flatMap(TimeInterval.init)
+      .map { Date(timeIntervalSince1970: $0) } ?? .distantFuture
     let texts = store?.string(forKey: "texts")
       .flatMap { try? JSONDecoder().decode([String: String].self, from: Data($0.utf8)) }
     return SharedChoices(
@@ -155,6 +149,14 @@ struct VerseEntry: TimelineEntry {
   /// Opens this verse in the app. The plugin only reads links with `homeWidget`.
   var link: URL? { URL(string: "verseapp://verse?id=\(id)&homeWidget") }
 
+  /// Shown when the app is locked. It never mentions payment, because App
+  /// Store rule 4.4 forbids that in widgets.
+  static func closed(at date: Date, theme: WidgetTheme) -> VerseEntry {
+    VerseEntry(
+      date: date, id: "", text: "Open the app to read today’s verse.", reference: "", bible: "",
+      theme: theme)
+  }
+
   static let sample = VerseEntry(
     date: .now, id: "PSA-23-1", text: "The LORD is my shepherd; I shall lack nothing.",
     reference: "Psalm 23:1", bible: "WEB", theme: .sample)
@@ -176,23 +178,20 @@ enum VersePicker {
   ) -> VerseEntry {
     let verses = WidgetVerse.all
     guard !verses.isEmpty else { return .sample }
-    let isOpen = date < shared.openUntil
-
-    // Without access the widget shows the app's free daily verse. It never
-    // mentions payment, because App Store rule 4.4 forbids that in widgets.
-    let topic = intent.topic == .app ? shared.topic : intent.topic.rawValue
-    var pool = verses
-    if isOpen && topic != "all" {
-      let matching = verses.filter { $0.topic == topic }
-      if !matching.isEmpty { pool = matching }
+    let color = intent.color == .app ? shared.theme : intent.color.rawValue
+    guard date < shared.openUntil else {
+      return .closed(at: date, theme: .named(color, position: 0))
     }
-    let hours = isOpen ? intent.pace.hours : 24
-    let turn = localHour(date, calendar: calendar) / hours
+
+    let topic = intent.topic == .app ? shared.topic : intent.topic.rawValue
+    let matching = topic == "all" ? [] : verses.filter { $0.topic == topic }
+    let pool = matching.isEmpty ? verses : matching
+    let turn = localHour(date, calendar: calendar) / intent.pace.hours
     // The same rule as `dailyIndex` in content.dart. Change both together.
     let position = (turn * 37) % pool.count
     let verse = pool[position]
 
-    let bible = isOpen && intent.bible != .app ? intent.bible.rawValue : shared.bible
+    let bible = intent.bible == .app ? shared.bible : intent.bible.rawValue
     let text: String
     let label: String
     if bible == "bsb" {
@@ -202,10 +201,9 @@ enum VersePicker {
     } else {
       (text, label) = (verse.web, "WEB")
     }
-    let theme = isOpen && intent.color != .app ? intent.color.rawValue : shared.theme
     return VerseEntry(
       date: date, id: verse.id, text: text, reference: verse.ref, bible: label,
-      theme: .named(theme, position: position))
+      theme: .named(color, position: position))
   }
 
   /// When the widget should next change: each turn, and when the trial ends.
@@ -216,9 +214,8 @@ enum VersePicker {
     let end = calendar.date(byAdding: .day, value: 2, to: now) ?? now
     var next = calendar.nextDate(
       after: now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime)
-    while let hour = next, hour < end {
-      let hours = hour < shared.openUntil ? intent.pace.hours : 24
-      if localHour(hour, calendar: calendar) % hours == 0 { dates.append(hour) }
+    while let hour = next, hour < min(end, shared.openUntil) {
+      if localHour(hour, calendar: calendar) % intent.pace.hours == 0 { dates.append(hour) }
       next = calendar.date(byAdding: .hour, value: 1, to: hour)
     }
     if shared.openUntil > now && shared.openUntil < end { dates.append(shared.openUntil) }
@@ -320,7 +317,7 @@ struct VerseWidgetView: View {
         .multilineTextAlignment(.leading)
         .minimumScaleFactor(0.5)
       Spacer(minLength: 0)
-      Text(family == .systemSmall ? entry.reference : "\(entry.reference) · \(entry.bible)")
+      Text(family == .systemSmall || entry.bible.isEmpty ? entry.reference : "\(entry.reference) · \(entry.bible)")
         .font(.system(size: family == .systemLarge ? 17 : 12, weight: .semibold))
         .foregroundStyle(entry.theme.accent)
         // On a tinted Home Screen the reference takes the person's tint.

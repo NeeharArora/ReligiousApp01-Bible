@@ -9,6 +9,7 @@ import 'package:verse_app/src/app_state.dart';
 import 'package:verse_app/src/data/content.dart';
 import 'package:verse_app/src/services/access.dart';
 import 'package:verse_app/src/services/bible_store.dart';
+import 'package:verse_app/src/services/first_open.dart';
 import 'package:verse_app/src/services/shop.dart';
 import 'package:verse_app/src/services/widget_bridge.dart';
 
@@ -19,6 +20,13 @@ class FakeWidgets implements WidgetBridge {
   Future<void> publish(WidgetSnapshot state) async => published.add(state);
   @override
   Stream<String> get openedVerses => opened.stream;
+}
+
+/// Stands in for the Keychain, which outlives the app.
+class FakeFirstOpen implements FirstOpen {
+  DateTime? kept;
+  @override
+  Future<DateTime> rememberOr(DateTime now) async => kept ??= now;
 }
 
 class TestApp {
@@ -35,13 +43,20 @@ Future<TestApp> makeApp({
   Map<String, Object> saved = const {},
   http.Client? client,
   String host = 'https://bibles.test',
+  FirstOpen? firstOpen,
 }) async {
   SharedPreferences.setMockInitialValues(saved);
   final prefs = await SharedPreferences.getInstance();
   final directory = Directory.systemTemp.createTempSync('verse_app');
   addTearDown(() => directory.deleteSync(recursive: true));
-  final shop = SimulatedShop(clock: () => now);
-  final access = Access(prefs, shop, clock: () => now);
+  final shop = SimulatedShop();
+  final access = Access(
+    prefs,
+    shop,
+    firstOpen ?? FakeFirstOpen(),
+    clock: () => now,
+  );
+  await access.start();
   final widgets = FakeWidgets();
   final state = AppState(
     prefs: prefs,
@@ -59,5 +74,3 @@ Future<TestApp> makeApp({
   await state.start();
   return TestApp(state, widgets, shop, directory);
 }
-
-int get startedToday => now.millisecondsSinceEpoch;

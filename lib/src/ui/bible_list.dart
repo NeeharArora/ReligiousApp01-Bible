@@ -6,17 +6,13 @@ import '../services/bible_store.dart';
 
 /// Choose a Bible, and download or remove the ones that are not built in.
 class BibleList extends StatelessWidget {
-  const BibleList({super.key, this.builtInOnly = false});
-  final bool builtInOnly;
+  const BibleList({super.key});
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     return Column(
-      children: [
-        for (final info in bibleCatalog)
-          if (info.isBuiltIn || !builtInOnly) _tile(context, state, info),
-      ],
+      children: [for (final info in bibleCatalog) _tile(context, state, info)],
     );
   }
 
@@ -24,7 +20,6 @@ class BibleList extends StatelessWidget {
     final installed = state.bibles.isInstalled(info);
     final chosen = state.bible.id == info.id;
     final progress = state.downloadProgress(info);
-    final locked = !info.isBuiltIn && !installed && !state.access.isOpen;
     final megabytes = (info.downloadBytes ?? 0) / 1000000;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
@@ -38,8 +33,6 @@ class BibleList extends StatelessWidget {
       subtitle: Text(
         info.isBuiltIn || installed
             ? info.description
-            : locked
-            ? '${info.description}. Opens with the trial.'
             : state.bibles.canDownload
             ? '${info.description}. ${megabytes.toStringAsFixed(1)} MB'
             : '${info.description}. Download coming soon.',
@@ -66,7 +59,7 @@ class BibleList extends StatelessWidget {
           : IconButton(
               tooltip: 'Download ${info.name}',
               icon: const Icon(Icons.download_outlined),
-              onPressed: locked || !state.bibles.canDownload
+              onPressed: !state.bibles.canDownload
                   ? null
                   : () => _download(context, state, info),
             ),

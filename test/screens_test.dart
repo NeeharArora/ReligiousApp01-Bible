@@ -30,10 +30,7 @@ Future<TestApp> open(
   return app;
 }
 
-Map<String, Object> get trial => {
-  'welcomed': true,
-  'trial_started_at': startedToday,
-};
+const trial = <String, Object>{'welcomed': true};
 
 void main() {
   setUpAll(() async {
@@ -57,32 +54,33 @@ void main() {
   });
   setUp(() => now = DateTime(2026, 12, 25, 9));
 
-  testWidgets('first launch: choose a Bible, then see and start the trial', (
+  testWidgets('first launch: straight to the verses, told it is free', (
     tester,
   ) async {
     final app = await open(tester);
-    await shot(tester, '01_choose_bible');
+    expect(find.text('Verses'), findsOne);
+    expect(find.text('Free for your first 7 days'), findsOne);
+    expect(find.textContaining('the whole app locks'), findsOne);
+    expect(find.textContaining('Test price'), findsOne);
+    await shot(tester, '01_first_launch');
+
+    await tester.tap(find.text('Start reading'));
+    await tester.pumpAndSettle();
+    expect(find.text('Free for your first 7 days'), findsNothing);
+    expect(find.text('7 free days left'), findsOne);
+    expect(app.state.welcomed, isTrue);
+  });
+
+  testWidgets('first launch can go to the Bible choice', (tester) async {
+    final app = await open(tester);
+    await tester.tap(find.text('Choose your Bible and colors'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Berean Standard Bible'));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 1500)),
     );
     await tester.pumpAndSettle();
     expect(app.state.bible.id, 'bsb');
-
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    await shot(tester, '02_trial');
-    expect(
-      find.textContaining('After 7 days, everything above locks'),
-      findsOne,
-    );
-    expect(find.textContaining('Test price'), findsOne);
-
-    await tester.tap(find.text('Start the 7-day trial'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Go to the cards'));
-    await tester.pumpAndSettle();
-    expect(find.text('7 days left in your trial'), findsOne);
   });
 
   testWidgets('cards swipe both ways and turn over', (tester) async {
@@ -114,24 +112,33 @@ void main() {
     expect(app.state.deck.every((v) => v.topic == 'peace'), isTrue);
   });
 
-  testWidgets('after the trial only the daily verse is open', (tester) async {
-    await open(
-      tester,
-      saved: {
-        'welcomed': true,
-        'trial_started_at': now
-            .subtract(const Duration(days: 9))
-            .millisecondsSinceEpoch,
-      },
-    );
-    expect(find.text("Today's verse"), findsOne);
-    expect(find.text('Peace'), findsNothing);
-    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1200);
+  testWidgets('after 7 days the app locks until it is bought', (tester) async {
+    final app = await open(tester, saved: trial);
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
-    await shot(tester, '05_trial_ended');
-    await tester.tap(find.text('Unlock everything'));
+    now = now.add(const Duration(days: 7));
+    app.state.access.refresh();
     await tester.pumpAndSettle();
-    expect(find.text('Keep every card open'), findsOne);
+    expect(find.text('Your 7 free days are over'), findsOne);
+    expect(find.text('Settings'), findsNothing);
+    expect(find.text('Verses'), findsNothing);
+    expect(find.byType(BackButton), findsNothing);
+    await shot(tester, '05_locked');
+
+    await tester.tap(find.text('Buy once for Test price'));
+    await tester.pumpAndSettle();
+    expect(find.text('Verses'), findsOne);
+    expect(find.textContaining('free days left'), findsNothing);
+  });
+
+  testWidgets('the app can be bought before the free days end', (tester) async {
+    await open(tester, saved: trial);
+    await tester.tap(find.text('7 free days left'));
+    await tester.pumpAndSettle();
+    await shot(tester, '02_buy');
+    await tester.tap(find.text('Buy once for Test price'));
+    await tester.pumpAndSettle();
+    expect(find.text('Everything is unlocked'), findsOne);
   });
 
   testWidgets('tapping the widget opens that verse', (tester) async {

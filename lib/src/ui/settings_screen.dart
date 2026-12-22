@@ -16,9 +16,6 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final access = state.access;
-    void chooseColor(String id) => access.isOpen
-        ? state.setColor(id)
-        : openScreen(context, const UnlockScreen());
     return AppPage(
       title: 'Settings',
       children: [
@@ -30,7 +27,7 @@ class SettingsScreen extends StatelessWidget {
         Tile(
           title: 'Card colors',
           padding: const EdgeInsets.fromLTRB(0, 10, 0, 10),
-          child: PalettePicker(chosen: state.color, onChosen: chooseColor),
+          child: PalettePicker(chosen: state.color, onChosen: state.setColor),
         ),
         Tile(
           title: 'Or one color',
@@ -38,7 +35,7 @@ class SettingsScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ColorPicker(chosen: state.color, onChosen: chooseColor),
+              ColorPicker(chosen: state.color, onChosen: state.setColor),
               for (final t in verseCardThemes)
                 if (t.id == state.color)
                   Padding(
@@ -59,15 +56,10 @@ class SettingsScreen extends StatelessWidget {
         ),
         LinkTile(
           icon: Icons.lock_open_rounded,
-          label: switch (access.level) {
-            AccessLevel.notStarted => 'One verse a day',
-            AccessLevel.trial =>
-              'Trial: ${access.trialDaysLeft} '
-                  '${access.trialDaysLeft == 1 ? 'day' : 'days'} left',
-            AccessLevel.ended => 'Trial ended: one verse a day',
-            AccessLevel.unlocked => 'Everything unlocked',
-          },
-          detail: 'Trial, payment and restore',
+          label: access.level == AccessLevel.unlocked
+              ? 'Everything unlocked'
+              : 'Free days left: ${access.trialDaysLeft}',
+          detail: 'Buy or restore',
           onTap: () => openScreen(context, const UnlockScreen()),
         ),
         LinkTile(

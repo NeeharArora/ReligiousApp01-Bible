@@ -5,15 +5,10 @@ import '../services/access.dart';
 import '../services/shop.dart';
 import 'modules.dart';
 
-/// Explains the trial and the one-time fee, and starts either of them.
-///
-/// App Store rule 3.1.1 asks that people see the trial's length, what stops
-/// working afterwards and the price before the trial starts.
+/// Offers the one-time fee. Once the free days are over this is the only
+/// screen, so it has no way back until the app is bought.
 class UnlockScreen extends StatefulWidget {
-  const UnlockScreen({super.key, this.onDone});
-
-  /// Used on first launch, where there is no screen to go back to.
-  final VoidCallback? onDone;
+  const UnlockScreen({super.key});
 
   @override
   State<UnlockScreen> createState() => _UnlockScreenState();
@@ -68,11 +63,6 @@ class _UnlockScreenState extends State<UnlockScreen> {
     }
   }
 
-  void _close() {
-    final done = widget.onDone;
-    done != null ? done() : Navigator.of(context).maybePop();
-  }
-
   @override
   Widget build(BuildContext context) {
     final access = AppScope.of(context).access;
@@ -81,50 +71,32 @@ class _UnlockScreenState extends State<UnlockScreen> {
     final text = Theme.of(context).textTheme;
     final price = _price;
     final body = text.bodyLarge;
-    final locked = level != AccessLevel.unlocked;
+    final unpaid = level != AccessLevel.unlocked;
+    final days = access.trialDaysLeft;
     return AppPage(
-      showBack: widget.onDone == null,
+      showBack: access.isOpen,
       title: switch (level) {
-        AccessLevel.notStarted => 'Try everything free for 7 days',
-        AccessLevel.trial => 'Your trial is running',
-        AccessLevel.ended => 'Keep every card open',
+        AccessLevel.trial =>
+          days == 1 ? '1 free day left' : '$days free days left',
+        AccessLevel.ended => 'Your 7 free days are over',
         AccessLevel.unlocked => 'Everything is unlocked',
       },
-      intro: locked ? null : 'Thank you. There is nothing more to pay.',
-      footer: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (level == AccessLevel.notStarted)
-            FilledButton(
+      intro: switch (level) {
+        AccessLevel.trial =>
+          'After that, the whole app locks until you buy it.',
+        AccessLevel.ended => 'Buy the app once to keep reading.',
+        AccessLevel.unlocked => 'Thank you. There is nothing more to pay.',
+      },
+      footer: unpaid
+          ? FilledButton(
               onPressed: _busy || price == null
                   ? null
-                  : () => _run(() => shop.buy(ShopProduct.trial)),
-              child: const Text('Start the 7-day trial'),
+                  : () => _run(shop.buyUnlock),
+              child: Text(price == null ? 'Buy' : 'Buy once for $price'),
             )
-          else if (locked)
-            FilledButton(
-              onPressed: _busy || price == null
-                  ? null
-                  : () => _run(() => shop.buy(ShopProduct.unlock)),
-              child: Text(
-                price == null
-                    ? 'Unlock everything'
-                    : 'Unlock everything · $price',
-              ),
-            ),
-          TextButton(
-            onPressed: _close,
-            child: Text(switch (level) {
-              AccessLevel.notStarted ||
-              AccessLevel.ended => 'Continue with one verse a day',
-              _ => 'Go to the cards',
-            }),
-          ),
-        ],
-      ),
+          : null,
       children: [
-        if (locked) ...[
+        if (unpaid) ...[
           const Tile(
             padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             child: Column(
@@ -133,10 +105,7 @@ class _UnlockScreenState extends State<UnlockScreen> {
                   Icons.style_rounded,
                   'All verse cards, topics and explanations',
                 ),
-                _Point(
-                  Icons.widgets_rounded,
-                  'Every widget choice: Bible, topic, color and timing',
-                ),
+                _Point(Icons.widgets_rounded, 'The Home Screen widget'),
                 _Point(
                   Icons.wallpaper_rounded,
                   'Wallpapers to save to your photos',
@@ -150,30 +119,13 @@ class _UnlockScreenState extends State<UnlockScreen> {
             ),
           ),
           Tile(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  level == AccessLevel.ended
-                      ? 'Without the payment, you still get one verse a day in '
-                            'the app and on the widget.'
-                      : 'After 7 days, everything above locks. You still get '
-                            'one verse a day in the app and on the widget.',
-                  style: body,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  price != null
-                      ? 'To keep everything, pay $price once. It is not a '
-                            'subscription, and you are not charged '
-                            'automatically.'
-                      : _priceLoaded
-                      ? 'The price could not be loaded from the App Store. '
-                            'Check your connection and try again.'
-                      : 'Loading the price…',
-                  style: body,
-                ),
-              ],
+            child: Text(
+              _priceLoaded && price == null
+                  ? 'The price could not be loaded from the App Store. Check '
+                        'your connection and try again.'
+                  : 'You pay one time. It is not a subscription, and you are '
+                        'never charged automatically.',
+              style: body,
             ),
           ),
           if (_priceLoaded && price == null)
