@@ -240,26 +240,26 @@ class MotifPainter extends CustomPainter {
           canvas.drawCircle(center, size.width * radius, fill);
         }
       case Motif.cross:
-        // Four panes. The gap between them is the cross.
-        final left = size.width * .2;
-        final right = size.width * .8;
-        final top = size.height - size.width * .86;
-        final bottom = size.height + size.width * .1;
-        final gap = size.width * .035;
         final x = size.width / 2;
-        final y = top + size.width * .3;
-        final corner = Radius.circular(size.width * .05);
-        for (final pane in [
-          Rect.fromLTRB(left, top, x - gap, y - gap),
-          Rect.fromLTRB(x + gap, top, right, y - gap),
-          Rect.fromLTRB(left, y + gap, x - gap, bottom),
-          Rect.fromLTRB(x + gap, y + gap, right, bottom),
-        ]) {
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(pane, corner),
-            Paint()..color = color.withValues(alpha: opacity * 1.5),
-          );
-        }
+        final top = size.height - size.width * .9;
+        final arm = size.width * .1;
+        final beam = top + size.width * .26;
+        final corner = Radius.circular(size.width * .035);
+        RRect bar(double left, double top, double right, double bottom) =>
+            RRect.fromLTRBR(left, top, right, bottom, corner);
+        // One path, so the crossing is not drawn twice.
+        canvas.drawPath(
+          Path.combine(
+            PathOperation.union,
+            Path()..addRRect(
+              bar(x - arm, top, x + arm, size.height + size.width * .1),
+            ),
+            Path()..addRRect(
+              bar(size.width * .18, beam, size.width * .82, beam + arm * 2),
+            ),
+          ),
+          Paint()..color = color.withValues(alpha: opacity * 1.5),
+        );
     }
     canvas.restore();
   }
