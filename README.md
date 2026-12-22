@@ -19,7 +19,7 @@ widget, and wallpapers. Android has not been started.
 
 ## Release
 
-[docs/store/upload-guide.md](docs/store/upload-guide.md) has every step, and `docs/store/listing.md` has the App Store texts.
+The [App Store launch kit](https://claude.ai/artifact/4TL1eKTfZ9BHVmo9j8uoA1) has every step and all App Store texts.
 
 - `tool/set_identity.py` sets the real name and ids. Run it once, before the first upload.
 - "Send to App Store Connect" signs and uploads the app. It leaves the study notes out unless their owners have agreed.

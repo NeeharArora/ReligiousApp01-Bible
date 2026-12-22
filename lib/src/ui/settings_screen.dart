@@ -126,6 +126,11 @@ const privacyPolicy = [
         'you.',
   ),
   (
+    'Writing to us',
+    'If you write to us, we see your email address and what you wrote. We use '
+        'them only to answer you.',
+  ),
+  (
     'Sharing and deleting',
     'There are no ads, accounts, trackers or analytics, so there is nothing to '
         'share. Deleting the app removes your choices and saved verses. '

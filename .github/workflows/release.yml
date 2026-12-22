@@ -1,7 +1,7 @@
 name: Send to App Store Connect
 
 # Signs the app with the paid Apple account and uploads it. Started by hand only.
-# docs/store/upload-guide.md explains the four secrets it needs.
+# The launch kit linked in README.md explains the four secrets it needs.
 on:
   workflow_dispatch:
     inputs:
@@ -30,7 +30,7 @@ jobs:
         env:
           SECRETS_SET: ${{ secrets.APPLE_TEAM_ID != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' }}
         run: |
-          test "$SECRETS_SET" = true || { echo "::error::A secret is missing. See docs/store/upload-guide.md."; exit 1; }
+          test "$SECRETS_SET" = true || { echo "::error::A secret is missing. See the launch kit linked in README.md."; exit 1; }
           if grep -rq "com.example" ios lib; then
             echo "::error::The app still has its placeholder id. Run tool/set_identity.py first."; exit 1
           fi
