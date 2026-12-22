@@ -156,7 +156,8 @@ class SourcesScreen extends StatelessWidget {
         part(
           'Bibles',
           'The World English Bible and the Berean Standard Bible are in the '
-              'public domain. Their texts come from eBible.org.',
+              'public domain. Their texts come from eBible.org. On a card, “…” '
+              'marks a verse that is part of a longer sentence.',
         ),
         part(
           'Explanations',
