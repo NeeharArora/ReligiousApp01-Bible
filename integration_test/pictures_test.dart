@@ -1,11 +1,15 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:verse_app/main.dart' as app;
 
-/// Walks through the app in the iPhone simulator. tool/take_pictures.sh watches
-/// for the "PICTURE:" lines and photographs the screen while the app waits.
+/// Walks through the app in the iPhone simulator. At each stop the app answers
+/// on port 8127 with the picture's name and waits until tool/take_pictures.sh
+/// has photographed the screen and asks for `/next`.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -23,11 +27,23 @@ void main() {
       }
     }
 
-    Future<void> picture(String name) async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 8127);
+    var name = '';
+    var taken = Completer<void>();
+    server.listen((request) async {
+      if (request.uri.path == '/next') {
+        name = '';
+        if (!taken.isCompleted) taken.complete();
+      }
+      request.response.write(name);
+      await request.response.close();
+    });
+
+    Future<void> picture(String next) async {
       await settle();
-      // ignore: avoid_print
-      print('PICTURE:$name');
-      await Future<void>.delayed(const Duration(seconds: 6));
+      taken = Completer<void>();
+      name = next;
+      await taken.future.timeout(const Duration(minutes: 1));
     }
 
     Future<void> back() async {
@@ -51,5 +67,6 @@ void main() {
     await back();
     await tester.tap(find.byTooltip('Settings'));
     await picture('6-colors');
+    await server.close();
   });
 }

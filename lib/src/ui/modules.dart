@@ -116,11 +116,21 @@ class AppPage extends StatelessWidget {
     return Scaffold(
       appBar: showBack ? AppBar(toolbarHeight: 48) : null,
       body: SafeArea(
+        // Without a footer the page scrolls on under the home indicator.
+        bottom: footer != null,
         child: Column(
           children: [
             Expanded(
               child: ListView(
-                padding: EdgeInsets.fromLTRB(20, showBack ? 4 : 40, 20, 28),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  showBack ? 4 : 40,
+                  20,
+                  28 +
+                      (footer == null
+                          ? MediaQuery.paddingOf(context).bottom
+                          : 0),
+                ),
                 children: [
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),

@@ -4,11 +4,16 @@ set -euo pipefail
 device=$1 folder=$2
 mkdir -p "$folder"
 xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
-flutter test integration_test/pictures_test.dart -d "$device" --dart-define=SIMULATED_SHOP=true 2>&1 |
-  while IFS= read -r line; do
-    echo "$line"
-    if [[ $line =~ PICTURE:([0-9a-z-]+) ]]; then
-      xcrun simctl io "$device" screenshot "$folder/${BASH_REMATCH[1]}.png" </dev/null
-    fi
-  done
+flutter test integration_test/pictures_test.dart -d "$device" --dart-define=SIMULATED_SHOP=true &
+test_run=$!
+while kill -0 "$test_run" 2>/dev/null; do
+  name=$(curl -s --max-time 2 http://127.0.0.1:8127/ || true)
+  if [[ $name =~ ^[0-9a-z-]+$ ]]; then
+    sleep 1
+    xcrun simctl io "$device" screenshot "$folder/$name.png"
+    curl -s --max-time 5 http://127.0.0.1:8127/next > /dev/null
+  fi
+  sleep 1
+done
+wait "$test_run"
 test "$(ls "$folder"/*.png | wc -l)" -eq 6
