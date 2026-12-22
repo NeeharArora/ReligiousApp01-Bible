@@ -36,7 +36,6 @@ class AppState extends ChangeNotifier {
   Bible? _fallback;
   final _downloads = <String, double>{};
 
-  bool get welcomed => _prefs.getBool('welcomed') ?? false;
   String get topic => _prefs.getString('topic') ?? allTopics;
 
   /// The id of a palette or of a single color.
@@ -66,13 +65,14 @@ class AppState extends ChangeNotifier {
   Verse get dailyVerse => verses[dailyIndex(_clock(), verses.length)];
 
   /// The verses of the chosen topic, or all of them.
-  List<Verse> get _pool => topic == allTopics
+  List<Verse> get _pool => topic == allTopics || !access.isOpen
       ? verses
       : verses.where((v) => v.topic == topic).toList();
 
   /// The cards to swipe through: today's verse first, then the rest.
   List<Verse> get deck {
     final daily = dailyVerse;
+    if (!access.isOpen) return [daily];
     final pool = _pool;
     final start = pool.indexOf(daily);
     if (start < 0) return pool;
@@ -127,11 +127,6 @@ class AppState extends ChangeNotifier {
     await _publish();
   }
 
-  Future<void> finishWelcome() async {
-    await _prefs.setBool('welcomed', true);
-    notifyListeners();
-  }
-
   /// Progress from 0 to 1 while a Bible is downloading, otherwise null.
   double? downloadProgress(BibleInfo info) => _downloads[info.id];
 
@@ -174,6 +169,7 @@ class AppState extends ChangeNotifier {
       bibleLabel: bible.abbreviation,
       theme: color,
       topic: topic,
+      dailyOnly: access.level == AccessLevel.notStarted,
       openUntil: access.level == AccessLevel.unlocked
           ? null
           : access.trialEndsAt,

@@ -15,6 +15,7 @@ class WidgetSnapshot {
     required this.bibleLabel,
     required this.theme,
     required this.topic,
+    required this.dailyOnly,
     required this.openUntil,
     this.downloadedTexts,
   });
@@ -24,7 +25,10 @@ class WidgetSnapshot {
   final String theme;
   final String topic;
 
-  /// When full access ends. Null means it never ends; the epoch means closed.
+  /// Before the trial, the widget shows only the app's verse of the day.
+  final bool dailyOnly;
+
+  /// When the trial ends. Null means it never ends.
   final DateTime? openUntil;
 
   /// Verse texts by id, for a Bible that is not built into the widget.
@@ -68,7 +72,11 @@ class HomeScreenWidgetBridge implements WidgetBridge {
       HomeWidget.saveWidgetData('topic', state.topic),
       HomeWidget.saveWidgetData(
         'open_until',
-        until == null ? 'always' : '${until.millisecondsSinceEpoch ~/ 1000}',
+        state.dailyOnly
+            ? 'daily'
+            : until == null
+            ? 'always'
+            : '${until.millisecondsSinceEpoch ~/ 1000}',
       ),
       HomeWidget.saveWidgetData<String>(
         'texts',

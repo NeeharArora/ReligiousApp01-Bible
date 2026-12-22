@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
+import 'services/access.dart';
 import 'ui/home_screen.dart';
 import 'ui/modules.dart';
 import 'ui/unlock_screen.dart';
@@ -18,16 +19,17 @@ class VerseApp extends StatelessWidget {
     child: ListenableBuilder(
       listenable: state,
       builder: (_, _) {
-        final open = state.access.isOpen;
+        final access = state.access;
+        final locked = access.level == AccessLevel.ended;
         return MaterialApp(
-          // Locking or unlocking starts again from the first screen, so no
+          // Starting the trial, locking or unlocking starts again from the first screen, so no
           // other screen stays open on top.
-          key: ValueKey(open),
+          key: ValueKey((access.isOpen, locked)),
           title: appName,
           debugShowCheckedModeBanner: false,
           theme: appTheme(Brightness.light),
           darkTheme: appTheme(Brightness.dark),
-          home: open ? const HomeScreen() : const UnlockScreen(),
+          home: locked ? const UnlockScreen() : const HomeScreen(),
         );
       },
     ),

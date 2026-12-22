@@ -16,6 +16,9 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final access = state.access;
+    void chooseColor(String id) => access.isOpen
+        ? state.setColor(id)
+        : openScreen(context, const UnlockScreen());
     return AppPage(
       title: 'Settings',
       children: [
@@ -27,7 +30,7 @@ class SettingsScreen extends StatelessWidget {
         Tile(
           title: 'Card colors',
           padding: const EdgeInsets.fromLTRB(0, 10, 0, 10),
-          child: PalettePicker(chosen: state.color, onChosen: state.setColor),
+          child: PalettePicker(chosen: state.color, onChosen: chooseColor),
         ),
         Tile(
           title: 'Or one color',
@@ -35,7 +38,7 @@ class SettingsScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ColorPicker(chosen: state.color, onChosen: state.setColor),
+              ColorPicker(chosen: state.color, onChosen: chooseColor),
               for (final t in verseCardThemes)
                 if (t.id == state.color)
                   Padding(
@@ -56,11 +59,18 @@ class SettingsScreen extends StatelessWidget {
         ),
         LinkTile(
           icon: Icons.lock_open_rounded,
-          label: access.level == AccessLevel.unlocked
-              ? 'Everything unlocked'
-              : 'Free days left: ${access.trialDaysLeft}',
-          detail: 'Buy or restore',
+          label: switch (access.level) {
+            AccessLevel.notStarted => 'Free for 7 days',
+            AccessLevel.unlocked => 'Everything unlocked',
+            _ => 'Free days left: ${access.trialDaysLeft}',
+          },
+          detail: 'Trial, purchase and restore',
           onTap: () => openScreen(context, const UnlockScreen()),
+        ),
+        LinkTile(
+          icon: Icons.privacy_tip_rounded,
+          label: 'Privacy',
+          onTap: () => openScreen(context, const PrivacyScreen()),
         ),
         LinkTile(
           icon: Icons.info_rounded,
@@ -71,6 +81,56 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 }
+
+/// The same wording as `docs/privacy-policy.md`. Change both together.
+class PrivacyScreen extends StatelessWidget {
+  const PrivacyScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => AppPage(
+    title: 'Privacy',
+    intro: 'This app does not collect any information about you.',
+    children: [
+      for (final (title, body) in privacyPolicy)
+        Tile(
+          title: title,
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+          child: Text(body, style: Theme.of(context).textTheme.bodyLarge),
+        ),
+    ],
+  );
+}
+
+const privacyPolicy = [
+  (
+    'What stays on your iPhone',
+    'Your choices, such as the Bible, topic and colors, and the date your free '
+        'trial started are saved only on your iPhone. We never receive them.',
+  ),
+  (
+    'Purchases',
+    'Apple handles the free trial and the purchase. The app only learns from '
+        'Apple which of them you have. We never see your name or payment '
+        'details.',
+  ),
+  (
+    'Photos',
+    'If you save a wallpaper, the app asks to add it to your photos. It cannot '
+        'see the photos you already have.',
+  ),
+  (
+    'Bible downloads',
+    'If you download a Bible, the server that sends the file sees your '
+        'internet address, as any website does. We do not use it to identify '
+        'you.',
+  ),
+  (
+    'Sharing and deleting',
+    'There are no ads, accounts, trackers or analytics, so there is nothing to '
+        'share. Deleting the app removes your choices. Your iPhone may keep '
+        'the trial date so that the trial is used once.',
+  ),
+];
 
 class SourcesScreen extends StatelessWidget {
   const SourcesScreen({super.key});
@@ -89,8 +149,7 @@ class SourcesScreen extends StatelessWidget {
         part(
           'Bibles',
           'The World English Bible and the Berean Standard Bible are in the '
-              'public domain. The King James Version is in the public domain '
-              'outside the United Kingdom. All texts come from eBible.org.',
+              'public domain. Their texts come from eBible.org.',
         ),
         part(
           'Explanations',

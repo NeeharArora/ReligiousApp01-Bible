@@ -4,8 +4,11 @@ import '../app_state.dart';
 import '../services/access.dart';
 import '../services/shop.dart';
 import 'modules.dart';
+import 'settings_screen.dart';
 
-/// Offers the one-time fee. Once the free days are over this is the only
+/// Offers the free trial and the one-time fee. App Store rule 3.1.1 asks that
+/// people see the trial's length, what locks afterwards and the price before
+/// the trial starts. Once the free days are over this is the only
 /// screen, so it has no way back until the app is bought.
 class UnlockScreen extends StatefulWidget {
   const UnlockScreen({super.key});
@@ -25,8 +28,23 @@ class _UnlockScreenState extends State<UnlockScreen> {
     super.didChangeDependencies();
     if (_state == null) {
       _state = AppScope.of(context);
+      // Reports problems that arrive after Apple's own window has closed.
+      _state!.access.shop.onProblem = _say;
       _loadPrice();
     }
+  }
+
+  @override
+  void dispose() {
+    final shop = _state?.access.shop;
+    if (shop?.onProblem == _say) shop?.onProblem = null;
+    super.dispose();
+  }
+
+  void _say(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _loadPrice() async {
@@ -74,47 +92,61 @@ class _UnlockScreenState extends State<UnlockScreen> {
     final unpaid = level != AccessLevel.unlocked;
     final days = access.trialDaysLeft;
     return AppPage(
-      showBack: access.isOpen,
+      showBack: level != AccessLevel.ended,
       title: switch (level) {
+        AccessLevel.notStarted => 'Free for 7 days',
         AccessLevel.trial =>
           days == 1 ? '1 free day left' : '$days free days left',
         AccessLevel.ended => 'Your 7 free days are over',
         AccessLevel.unlocked => 'Everything is unlocked',
       },
       intro: switch (level) {
+        AccessLevel.notStarted => 'Everything opens, and nothing is charged.',
         AccessLevel.trial =>
           'After that, the whole app locks until you buy it.',
         AccessLevel.ended => 'Buy the app once to keep reading.',
         AccessLevel.unlocked => 'Thank you. There is nothing more to pay.',
       },
-      footer: unpaid
+      footer: !unpaid
+          ? null
+          : level == AccessLevel.notStarted
           ? FilledButton(
+              // The price has to be on screen before the trial can start.
               onPressed: _busy || price == null
                   ? null
-                  : () => _run(shop.buyUnlock),
-              child: Text(price == null ? 'Buy' : 'Buy once for $price'),
+                  : () => _run(() => shop.buy(ShopProduct.trial)),
+              child: const Text('Start the 7-day Trial'),
             )
-          : null,
+          : FilledButton(
+              onPressed: _busy || price == null
+                  ? null
+                  : () => _run(() => shop.buy(ShopProduct.unlock)),
+              child: Text(price == null ? 'Buy' : 'Buy once for $price'),
+            ),
       children: [
         if (unpaid) ...[
-          const Tile(
-            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          Tile(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             child: Column(
               children: [
-                _Point(
+                const _Point(
                   Icons.style_rounded,
                   'All verse cards, topics and explanations',
                 ),
-                _Point(Icons.widgets_rounded, 'The Home Screen widget'),
-                _Point(
+                const _Point(Icons.widgets_rounded, 'The Home Screen widget'),
+                const _Point(
                   Icons.wallpaper_rounded,
                   'Wallpapers to save to your photos',
                 ),
-                _Point(
+                const _Point(
                   Icons.palette_rounded,
                   'All four palettes and ten card colors',
                 ),
-                _Point(Icons.menu_book_rounded, 'More Bibles to download'),
+                if (AppScope.of(context).bibles.canDownload)
+                  const _Point(
+                    Icons.menu_book_rounded,
+                    'More Bibles to download',
+                  ),
               ],
             ),
           ),
@@ -123,6 +155,13 @@ class _UnlockScreenState extends State<UnlockScreen> {
               _priceLoaded && price == null
                   ? 'The price could not be loaded from the App Store. Check '
                         'your connection and try again.'
+                  : price != null && level == AccessLevel.notStarted
+                  ? 'After 7 days the whole app locks: every verse, '
+                        'explanation and wallpaper, and the widget. To keep '
+                        'it all, you pay $price once. It is not a '
+                        'subscription, and you are never charged '
+                        'automatically.\n\nApple asks you to confirm the free '
+                        '7-day Trial. It costs nothing.'
                   : 'You pay one time. It is not a subscription, and you are '
                         'never charged automatically.',
               style: body,
@@ -140,6 +179,10 @@ class _UnlockScreenState extends State<UnlockScreen> {
             child: const Text('Restore purchase'),
           ),
         ],
+        TextButton(
+          onPressed: () => openScreen(context, const PrivacyScreen()),
+          child: const Text('Privacy'),
+        ),
         if (shop.isSimulated)
           Text(
             'Test version: no real purchase is made.',

@@ -2,12 +2,20 @@ import 'dart:async';
 
 import 'package:in_app_purchase/in_app_purchase.dart';
 
-/// The one-time fee, a non-consumable product to create in App Store Connect.
-const unlockProductId = 'full_unlock';
+/// Product ids to create in App Store Connect. Both are non-consumable.
+/// The trial must be free and named "7-day Trial" (App Store rule 3.1.1).
+enum ShopProduct {
+  trial('trial_7day'),
+  unlock('full_unlock');
+
+  const ShopProduct(this.id);
+  final String id;
+}
 
 class ShopPurchase {
-  const ShopPurchase({this.active = true});
-  final bool active;
+  const ShopPurchase(this.product, this.date);
+  final ShopProduct product;
+  final DateTime date;
 }
 
 class ShopException implements Exception {
@@ -31,7 +39,7 @@ abstract class Shop {
   /// The unlock price in the person's own currency, or null if unknown.
   Future<String?> unlockPrice();
 
-  Future<void> buyUnlock();
+  Future<void> buy(ShopProduct product);
 
   Future<void> restore();
 }
@@ -43,7 +51,7 @@ class AppStoreShop extends Shop {
   final InAppPurchase? _injected;
   InAppPurchase get _store => _injected ?? InAppPurchase.instance;
   StreamSubscription<List<PurchaseDetails>>? _updates;
-  ProductDetails? _unlock;
+  final _details = <String, ProductDetails>{};
 
   @override
   bool get isSimulated => false;
@@ -58,8 +66,13 @@ class AppStoreShop extends Shop {
       switch (p.status) {
         case PurchaseStatus.purchased:
         case PurchaseStatus.restored:
-          if (p.productID == unlockProductId) {
-            await onPurchase?.call(const ShopPurchase());
+          for (final product in ShopProduct.values) {
+            if (product.id != p.productID) continue;
+            final millis = int.tryParse(p.transactionDate ?? '');
+            final date = millis == null
+                ? DateTime.now()
+                : DateTime.fromMillisecondsSinceEpoch(millis);
+            await onPurchase?.call(ShopPurchase(product, date));
           }
         case PurchaseStatus.error:
           onProblem?.call('The App Store could not finish. Please try again.');
@@ -72,19 +85,26 @@ class AppStoreShop extends Shop {
     }
   }
 
-  Future<ProductDetails?> _find() async {
-    if (_unlock != null) return _unlock;
-    if (!await _store.isAvailable()) return null;
-    final response = await _store.queryProductDetails({unlockProductId});
-    return _unlock = response.productDetails.firstOrNull;
+  Future<ProductDetails?> _find(ShopProduct product) async {
+    if (!_details.containsKey(product.id)) {
+      if (!await _store.isAvailable()) return null;
+      final response = await _store.queryProductDetails({
+        for (final p in ShopProduct.values) p.id,
+      });
+      for (final d in response.productDetails) {
+        _details[d.id] = d;
+      }
+    }
+    return _details[product.id];
   }
 
   @override
-  Future<String?> unlockPrice() async => (await _find())?.price;
+  Future<String?> unlockPrice() async =>
+      (await _find(ShopProduct.unlock))?.price;
 
   @override
-  Future<void> buyUnlock() async {
-    final details = await _find();
+  Future<void> buy(ShopProduct product) async {
+    final details = await _find(product);
     if (details == null) {
       throw const ShopException(
         'The App Store is not available right now. Please try again later.',
@@ -102,7 +122,10 @@ class AppStoreShop extends Shop {
 /// Stands in for the App Store until there is a paid Apple Developer account.
 /// Used only when the app is built with `--dart-define=SIMULATED_SHOP=true`.
 class SimulatedShop extends Shop {
-  bool _bought = false;
+  SimulatedShop({DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+
+  final DateTime Function() _clock;
+  final _owned = <ShopProduct, DateTime>{};
 
   @override
   bool get isSimulated => true;
@@ -114,13 +137,15 @@ class SimulatedShop extends Shop {
   Future<String?> unlockPrice() async => 'Test price';
 
   @override
-  Future<void> buyUnlock() async {
-    _bought = true;
-    await onPurchase?.call(const ShopPurchase());
+  Future<void> buy(ShopProduct product) async {
+    final date = _owned.putIfAbsent(product, _clock);
+    await onPurchase?.call(ShopPurchase(product, date));
   }
 
   @override
   Future<void> restore() async {
-    if (_bought) await onPurchase?.call(const ShopPurchase());
+    for (final e in _owned.entries) {
+      await onPurchase?.call(ShopPurchase(e.key, e.value));
+    }
   }
 }

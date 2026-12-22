@@ -1,12 +1,15 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'first_open.dart';
 import 'shop.dart';
+import 'trial_memory.dart';
 
 const trialLength = Duration(days: 7);
 
 enum AccessLevel {
+  /// The trial has not been accepted yet. Only today's verse is open.
+  notStarted,
+
   /// The 7 free days are running and everything is open.
   trial,
 
@@ -17,45 +20,43 @@ enum AccessLevel {
   unlocked,
 }
 
-/// Decides whether the app is open: for 7 days from the first time it is
-/// opened, and for good once the one-time fee is paid.
+/// Decides what is open, from what Apple's store reports: everything for 7 days
+/// once the free trial is accepted, and for good once the fee is paid.
 class Access extends ChangeNotifier {
-  Access(this._prefs, this.shop, this._firstOpen, {DateTime Function()? clock})
+  Access(this._prefs, this.shop, this._memory, {DateTime Function()? clock})
     : _clock = clock ?? DateTime.now {
     shop.onPurchase = _record;
   }
 
-  static const _trialKey = 'first_opened_at';
+  static const _trialKey = 'trial_started_at';
   static const _unlockedKey = 'unlocked';
 
   final SharedPreferences _prefs;
   final Shop shop;
-  final FirstOpen _firstOpen;
+  final TrialMemory _memory;
   final DateTime Function() _clock;
 
-  /// Starts the 7 days on the very first launch, and only then.
-  Future<void> start() async {
-    if (_prefs.containsKey(_trialKey)) return;
-    final date = await _firstOpen.rememberOr(_clock());
-    await _prefs.setInt(_trialKey, date.millisecondsSinceEpoch);
+  DateTime? get trialEndsAt {
+    final started = _prefs.getInt(_trialKey);
+    if (started == null) return null;
+    return DateTime.fromMillisecondsSinceEpoch(started).add(trialLength);
   }
-
-  DateTime get trialEndsAt =>
-      DateTime.fromMillisecondsSinceEpoch(_prefs.getInt(_trialKey) ?? 0)
-          .add(trialLength);
 
   AccessLevel get level {
     if (_prefs.getBool(_unlockedKey) ?? false) return AccessLevel.unlocked;
-    return _clock().isBefore(trialEndsAt)
-        ? AccessLevel.trial
-        : AccessLevel.ended;
+    final end = trialEndsAt;
+    if (end == null) return AccessLevel.notStarted;
+    return _clock().isBefore(end) ? AccessLevel.trial : AccessLevel.ended;
   }
 
-  bool get isOpen => level != AccessLevel.ended;
+  bool get isOpen =>
+      level == AccessLevel.trial || level == AccessLevel.unlocked;
 
   /// Whole or part days left, so the last day still reads "1 day".
   int get trialDaysLeft {
-    final left = trialEndsAt.difference(_clock());
+    final end = trialEndsAt;
+    if (end == null) return 0;
+    final left = end.difference(_clock());
     return left.isNegative ? 0 : (left.inMinutes / (24 * 60)).ceil();
   }
 
@@ -63,7 +64,18 @@ class Access extends ChangeNotifier {
   void refresh() => notifyListeners();
 
   Future<void> _record(ShopPurchase purchase) async {
-    await _prefs.setBool(_unlockedKey, purchase.active);
+    switch (purchase.product) {
+      case ShopProduct.trial:
+        // The earliest known date counts, so accepting the trial again after
+        // a new installation cannot make it longer.
+        final kept = await _memory.rememberOr(purchase.date);
+        final start = kept.isBefore(purchase.date) ? kept : purchase.date;
+        final date = start.millisecondsSinceEpoch;
+        final known = _prefs.getInt(_trialKey);
+        if (known == null || date < known) await _prefs.setInt(_trialKey, date);
+      case ShopProduct.unlock:
+        await _prefs.setBool(_unlockedKey, true);
+    }
     notifyListeners();
   }
 }

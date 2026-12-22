@@ -13,28 +13,28 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
 
-    // The other end is `KeychainFirstOpen` in first_open.dart.
+    // The other end is `KeychainTrialMemory` in trial_memory.dart.
     let channel = FlutterMethodChannel(
-      name: "verse_app/first_open",
+      name: "verse_app/trial_start",
       binaryMessenger: engineBridge.applicationRegistrar.messenger())
     channel.setMethodCallHandler { call, result in
-      guard call.method == "rememberOr", let now = call.arguments as? Int else {
+      guard call.method == "rememberOr", let start = call.arguments as? Int else {
         return result(FlutterMethodNotImplemented)
       }
-      result(FirstOpen.remember(or: now))
+      result(TrialMemory.remember(or: start))
     }
   }
 }
 
-/// Keeps the date of the first launch, in milliseconds since 1970.
-enum FirstOpen {
+/// Keeps the date the trial started, in milliseconds since 1970.
+enum TrialMemory {
   private static let item: [String: Any] = [
     kSecClass as String: kSecClassGenericPassword,
-    kSecAttrService as String: "first_open",
+    kSecAttrService as String: "trial_start",
     kSecAttrAccount as String: "date",
   ]
 
-  static func remember(or now: Int) -> Int {
+  static func remember(or start: Int) -> Int {
     var query = item
     query[kSecReturnData as String] = true
     var found: CFTypeRef?
@@ -45,9 +45,9 @@ enum FirstOpen {
       return date
     }
     var added = item
-    added[kSecValueData as String] = Data(String(now).utf8)
+    added[kSecValueData as String] = Data(String(start).utf8)
     added[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
     SecItemAdd(added as CFDictionary, nil)
-    return now
+    return start
   }
 }

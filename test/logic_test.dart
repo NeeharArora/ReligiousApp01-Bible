@@ -11,7 +11,9 @@ import 'package:verse_app/src/data/bible.dart';
 import 'package:verse_app/src/data/content.dart';
 import 'package:verse_app/src/services/access.dart';
 import 'package:verse_app/src/services/bible_store.dart';
+import 'package:verse_app/src/services/shop.dart';
 import 'package:verse_app/src/ui/card_theme.dart';
+import 'package:verse_app/src/ui/settings_screen.dart';
 
 import 'support.dart';
 
@@ -65,12 +67,17 @@ void main() {
     expect(dailyIndex(DateTime(2026, 12, 25), 100), 20812 * 37 % 100);
   });
 
-  group('free days and payment', () {
-    test('the first launch opens everything for 7 days, then locks', () async {
+  group('trial and payment', () {
+    test('today is open first, the trial opens all, then it locks', () async {
       final app = await makeApp();
-      expect(app.state.access.level, AccessLevel.trial);
+      expect(app.state.access.level, AccessLevel.notStarted);
+      expect(app.state.deck, [app.state.dailyVerse]);
+      expect(app.widgets.published.last.dailyOnly, isTrue);
+
+      await app.shop.buy(ShopProduct.trial);
       expect(app.state.deck, hasLength(100));
       expect(app.state.access.trialDaysLeft, 7);
+      expect(app.widgets.published.last.dailyOnly, isFalse);
       expect(
         app.widgets.published.last.openUntil,
         app.state.access.trialEndsAt,
@@ -85,23 +92,33 @@ void main() {
       expect(app.state.access.isOpen, isFalse);
     });
 
-    test('installing the app again does not start another 7 days', () async {
-      final keychain = FakeFirstOpen();
-      final first = await makeApp(firstOpen: keychain);
+    test('installing the app again does not give another 7 days', () async {
+      final keychain = FakeTrialMemory();
+      final first = await makeApp(memory: keychain);
+      await first.shop.buy(ShopProduct.trial);
       final end = first.state.access.trialEndsAt;
       now = now.add(const Duration(days: 8));
-      final second = await makeApp(firstOpen: keychain);
+      final second = await makeApp(memory: keychain);
+      await second.shop.buy(ShopProduct.trial);
       expect(second.state.access.trialEndsAt, end);
       expect(second.state.access.level, AccessLevel.ended);
     });
 
     test('paying unlocks for good and tells the widget', () async {
       final app = await makeApp();
-      await app.shop.buyUnlock();
+      await app.shop.buy(ShopProduct.unlock);
       now = now.add(const Duration(days: 4000));
       expect(app.state.access.level, AccessLevel.unlocked);
       expect(app.widgets.published.last.openUntil, isNull);
+      expect(app.widgets.published.last.dailyOnly, isFalse);
     });
+  });
+
+  test('the published privacy policy matches the one in the app', () {
+    final page = File('docs/privacy-policy.md').readAsStringSync();
+    for (final (title, body) in privacyPolicy) {
+      expect(page, contains('## $title\n\n$body'));
+    }
   });
 
   group('downloads', () {
@@ -176,7 +193,7 @@ void main() {
     test(
       'neighbors differ in every palette, with and without a topic',
       () async {
-        final app = await makeApp();
+        final app = await makeApp(saved: {'trial_started_at': startedToday});
         for (final p in cardPalettes) {
           await app.state.setColor(p.id);
           for (final topic in [allTopics, ...topics.keys]) {

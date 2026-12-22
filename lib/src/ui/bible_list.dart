@@ -12,7 +12,12 @@ class BibleList extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     return Column(
-      children: [for (final info in bibleCatalog) _tile(context, state, info)],
+      children: [
+        for (final info in bibleCatalog)
+          // Until the downloads have a host, only usable Bibles are listed.
+          if (state.bibles.isInstalled(info) || state.bibles.canDownload)
+            _tile(context, state, info),
+      ],
     );
   }
 
@@ -33,9 +38,7 @@ class BibleList extends StatelessWidget {
       subtitle: Text(
         info.isBuiltIn || installed
             ? info.description
-            : state.bibles.canDownload
-            ? '${info.description}. ${megabytes.toStringAsFixed(1)} MB'
-            : '${info.description}. Download coming soon.',
+            : '${info.description}. ${megabytes.toStringAsFixed(1)} MB',
       ),
       enabled: installed,
       selected: chosen,
@@ -59,9 +62,7 @@ class BibleList extends StatelessWidget {
           : IconButton(
               tooltip: 'Download ${info.name}',
               icon: const Icon(Icons.download_outlined),
-              onPressed: !state.bibles.canDownload
-                  ? null
-                  : () => _download(context, state, info),
+              onPressed: () => _download(context, state, info),
             ),
     );
   }

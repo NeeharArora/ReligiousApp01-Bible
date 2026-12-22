@@ -1,16 +1,17 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../data/content.dart';
 import '../services/access.dart';
+import 'card_theme.dart';
 import 'modules.dart';
 import 'settings_screen.dart';
 import 'unlock_screen.dart';
 import 'verse_card.dart';
 import 'wallpaper_screen.dart';
-import 'welcome_sheet.dart';
 import 'widget_guide_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -38,9 +39,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final state = AppScope.of(context);
     if (_state == null) {
       _opened = state.widgets.openedVerses.listen(_openVerse);
-      if (!state.welcomed) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _welcome());
-      }
     }
     _state = state;
   }
@@ -58,21 +56,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  Future<void> _welcome() async {
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => const WelcomeSheet(),
-    );
-    await _state?.finishWelcome();
-  }
-
   Future<void> _openVerse(String id) async {
     final state = _state!;
     if (!state.verses.any((v) => v.id == id)) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
+    if (!state.access.isOpen) return;
     // A verse outside the chosen topic is placed in front of the deck.
     setState(() => _wanted = id);
     if (_pages.hasClients) _pages.jumpToPage(0);
@@ -80,7 +68,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   List<Verse> _deck(AppState state) {
     final deck = state.deck;
-    if (_wanted == null) return deck;
+    if (_wanted == null || !state.access.isOpen) return deck;
     final first = state.verses.firstWhere((v) => v.id == _wanted);
     return [first, ...deck.where((v) => v != first)];
   }
@@ -91,6 +79,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final deck = _deck(state);
+    final access = state.access;
+    final open = access.isOpen;
+    void offer() => _push(const UnlockScreen());
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -105,10 +96,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Verses',
+                          open ? 'Verses' : "Today's verse",
                           style: Theme.of(context).textTheme.headlineMedium,
                         ),
-                        if (state.access.level == AccessLevel.trial)
+                        if (access.level != AccessLevel.unlocked)
                           TextButton(
                             style: TextButton.styleFrom(
                               padding: EdgeInsets.zero,
@@ -117,8 +108,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   .colorScheme
                                   .onSurfaceVariant,
                             ),
-                            onPressed: () => _push(const UnlockScreen()),
-                            child: Text(_daysLeft(state.access.trialDaysLeft)),
+                            onPressed: offer,
+                            child: Text(
+                              open
+                                  ? _daysLeft(access.trialDaysLeft)
+                                  : 'Everything is free for 7 days',
+                            ),
                           ),
                       ],
                     ),
@@ -131,23 +126,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ],
               ),
             ),
-            Pills(
-              padding: const EdgeInsets.only(left: 24, right: 16),
-              options: const {allTopics: 'All', ...topics},
-              chosen: state.topic,
-              onChosen: (t) {
-                setState(() => _wanted = null);
-                state.setTopic(t);
-                if (_pages.hasClients) _pages.jumpToPage(0);
-              },
-            ),
+            if (open)
+              Pills(
+                padding: const EdgeInsets.only(left: 24, right: 16),
+                options: const {allTopics: 'All', ...topics},
+                chosen: state.topic,
+                onChosen: (t) {
+                  setState(() => _wanted = null);
+                  state.setTopic(t);
+                  if (_pages.hasClients) _pages.jumpToPage(0);
+                },
+              ),
             Expanded(
               child: PageView.builder(
                 controller: _pages,
-                itemCount: deck.length,
+                itemCount: open ? deck.length : 2,
                 itemBuilder: (context, i) => Padding(
                   padding: const EdgeInsets.fromLTRB(6, 16, 6, 20),
-                  child: _card(state, deck[i]),
+                  child: i < deck.length
+                      ? _card(state, deck[i])
+                      : _OfferCard(
+                          theme: verseCardTheme(
+                            state.theme.id == 'purple' ? 'blue' : 'purple',
+                          ),
+                          onTap: offer,
+                        ),
                 ),
               ),
             ),
@@ -167,7 +170,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     child: _Shortcut(
                       icon: Icons.wallpaper_rounded,
                       label: 'Wallpapers',
-                      onTap: () => _push(const WallpaperScreen()),
+                      onTap: () =>
+                          open ? _push(const WallpaperScreen()) : offer(),
                     ),
                   ),
                 ],
@@ -227,6 +231,64 @@ class _Shortcut extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    ),
+  );
+}
+
+/// Follows today's verse until the trial is accepted.
+class _OfferCard extends StatelessWidget {
+  const _OfferCard({required this.theme, required this.onTap});
+  final VerseCardTheme theme;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: theme.gradient,
+      borderRadius: BorderRadius.circular(30),
+    ),
+    child: LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.all(28),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: math.max(0, box.maxHeight - 56),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Free for\n7 days',
+                style: TextStyle(
+                  fontSize: 40,
+                  height: 1.08,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -1,
+                  color: theme.ink,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Text(
+                  'Open every card, topic, color and wallpaper. After 7 days '
+                  'the app locks, and you can buy it once to keep it.',
+                  style: TextStyle(fontSize: 18, height: 1.4, color: theme.ink),
+                ),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: theme.ink,
+                  foregroundColor: theme.bottom,
+                ),
+                onPressed: onTap,
+                child: const Text('See how it works'),
+              ),
+            ],
+          ),
+        ),
       ),
     ),
   );

@@ -47,6 +47,7 @@ jobs:
           git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter pub get
+      - run: xcodebuild -version
       - name: Build the app and widget, unsigned
         run: flutter build ios --release --no-codesign $DEFINES
       - name: Check that the widget is inside the app
@@ -71,6 +72,8 @@ jobs:
           xcrun simctl launch "$device" com.example.verseApp
           sleep 20
           xcrun simctl io "$device" screenshot out/simulator.png
+          sips -Z 900 -s format jpeg -s formatOptions 50 out/simulator.png --out out/small.jpg
+          echo "PICTURE $(base64 -i out/small.jpg | tr -d '\n')"
           # Fails if the app closed by itself after opening.
           xcrun simctl spawn "$device" launchctl list | grep com.example.verseApp
       - uses: actions/upload-artifact@v4

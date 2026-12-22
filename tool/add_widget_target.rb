@@ -7,7 +7,8 @@ bundle = app.build_configurations.first.build_settings['PRODUCT_BUNDLE_IDENTIFIE
 ext = project.new_target(:app_extension, 'VerseWidgetExtension', :ios, '17.0', nil, :swift)
 group = project.main_group.new_group('VerseWidget', 'VerseWidget')
 ext.add_file_references([group.new_file('VerseWidget.swift')])
-ext.add_resources([group.new_file('verses.json')])
+ext.add_resources([group.new_file('verses.json'), group.new_file('PrivacyInfo.xcprivacy')])
+app.add_resources([project.main_group['Runner'].new_file('PrivacyInfo.xcprivacy')])
 group.new_file('Info.plist'); group.new_file('VerseWidget.entitlements')
 project.main_group['Runner'].new_file('Runner.entitlements')
 refs = project.files
@@ -17,7 +18,7 @@ ext.build_configurations.each do |c|
     'PRODUCT_BUNDLE_IDENTIFIER' => "#{bundle}.VerseWidget", 'PRODUCT_NAME' => '$(TARGET_NAME)',
     'INFOPLIST_FILE' => 'VerseWidget/Info.plist', 'GENERATE_INFOPLIST_FILE' => 'NO',
     'CODE_SIGN_ENTITLEMENTS' => 'VerseWidget/VerseWidget.entitlements', 'CODE_SIGN_STYLE' => 'Automatic',
-    'SWIFT_VERSION' => '5.0', 'IPHONEOS_DEPLOYMENT_TARGET' => '17.0', 'TARGETED_DEVICE_FAMILY' => '1,2',
+    'SWIFT_VERSION' => '5.0', 'IPHONEOS_DEPLOYMENT_TARGET' => '17.0', 'TARGETED_DEVICE_FAMILY' => '1',
     'APPLICATION_EXTENSION_API_ONLY' => 'YES', 'SKIP_INSTALL' => 'YES', 'ENABLE_BITCODE' => 'NO',
     'LD_RUNPATH_SEARCH_PATHS' => ['$(inherited)', '@executable_path/Frameworks', '@executable_path/../../Frameworks'])
 end

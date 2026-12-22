@@ -116,16 +116,18 @@ struct SharedChoices {
   let bibleLabel: String
   let topic: String
   let theme: String
-  /// When the free days end. `distantFuture` means the app stays open.
+  /// Before the trial, only the app's verse of the day is shown.
+  let dailyOnly: Bool
+  /// When the trial ends. `distantFuture` means the app does not lock.
   let openUntil: Date
   /// Texts by verse id, when the app uses a downloaded Bible.
   let texts: [String: String]
 
   static func load() -> SharedChoices {
     let store = UserDefaults(suiteName: appGroup)
-    // Nothing saved yet means the app has not been opened, so nothing is locked.
-    let openUntil = store?.string(forKey: "open_until").flatMap(TimeInterval.init)
-      .map { Date(timeIntervalSince1970: $0) } ?? .distantFuture
+    // "daily" before the trial, "always" once bought, or the trial's last second.
+    let until = store?.string(forKey: "open_until") ?? "daily"
+    let openUntil = TimeInterval(until).map { Date(timeIntervalSince1970: $0) } ?? .distantFuture
     let texts = store?.string(forKey: "texts")
       .flatMap { try? JSONDecoder().decode([String: String].self, from: Data($0.utf8)) }
     return SharedChoices(
@@ -133,6 +135,7 @@ struct SharedChoices {
       bibleLabel: store?.string(forKey: "bible_label") ?? "WEB",
       topic: store?.string(forKey: "topic") ?? "all",
       theme: store?.string(forKey: "theme") ?? "mixed",
+      dailyOnly: until == "daily",
       openUntil: openUntil,
       texts: texts ?? [:])
   }
@@ -183,10 +186,12 @@ enum VersePicker {
       return .closed(at: date, theme: .named(color, position: 0))
     }
 
-    let topic = intent.topic == .app ? shared.topic : intent.topic.rawValue
+    let ownTopic = intent.topic == .app ? shared.topic : intent.topic.rawValue
+    let topic = shared.dailyOnly ? "all" : ownTopic
     let matching = topic == "all" ? [] : verses.filter { $0.topic == topic }
     let pool = matching.isEmpty ? verses : matching
-    let turn = localHour(date, calendar: calendar) / intent.pace.hours
+    let hours = shared.dailyOnly ? 24 : intent.pace.hours
+    let turn = localHour(date, calendar: calendar) / hours
     // The same rule as `dailyIndex` in content.dart. Change both together.
     let position = (turn * 37) % pool.count
     let verse = pool[position]
@@ -211,11 +216,12 @@ enum VersePicker {
     from now: Date, intent: VerseWidgetIntent, shared: SharedChoices, calendar: Calendar = .current
   ) -> [Date] {
     var dates = [now]
+    let hours = shared.dailyOnly ? 24 : intent.pace.hours
     let end = calendar.date(byAdding: .day, value: 2, to: now) ?? now
     var next = calendar.nextDate(
       after: now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime)
     while let hour = next, hour < min(end, shared.openUntil) {
-      if localHour(hour, calendar: calendar) % intent.pace.hours == 0 { dates.append(hour) }
+      if localHour(hour, calendar: calendar) % hours == 0 { dates.append(hour) }
       next = calendar.date(byAdding: .hour, value: 1, to: hour)
     }
     if shared.openUntil > now && shared.openUntil < end { dates.append(shared.openUntil) }

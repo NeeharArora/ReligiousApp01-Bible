@@ -20,9 +20,8 @@ widget, and wallpapers. Android has not been started.
 ## Before release
 
 - Replace the placeholder name, `com.example` ids and the `group.com.example.verseApp` App Group.
-- Create `full_unlock` in App Store Connect as a non-consumable product.
-- The 7 free days start by themselves on the first launch. App Store rule 3.1.1 describes trials that the
-  person starts with a free "7-day Trial" product, so App Review may ask for that step.
+- Create `trial_7day` (free, named "7-day Trial") and `full_unlock` in App Store Connect, both non-consumable.
+- Publish `docs/privacy-policy.md` with a contact address, and enter its link in App Store Connect.
 - Get Tyndale's written agreement that the study notes may ship in an App Store app.
 - Have the notes in `content/notes.txt` reviewed.
 

@@ -30,7 +30,7 @@ Future<TestApp> open(
   return app;
 }
 
-const trial = <String, Object>{'welcomed': true};
+Map<String, Object> get trial => {'trial_started_at': startedToday};
 
 void main() {
   setUpAll(() async {
@@ -54,26 +54,38 @@ void main() {
   });
   setUp(() => now = DateTime(2026, 12, 25, 9));
 
-  testWidgets('first launch: straight to the verses, told it is free', (
+  testWidgets('first launch: a verse at once, the trial only when wanted', (
     tester,
   ) async {
     final app = await open(tester);
-    expect(find.text('Verses'), findsOne);
-    expect(find.text('Free for your first 7 days'), findsOne);
-    expect(find.textContaining('the whole app locks'), findsOne);
-    expect(find.textContaining('Test price'), findsOne);
+    expect(find.text("Today's verse"), findsOne);
+    expect(find.text('Everything is free for 7 days'), findsOne);
     await shot(tester, '01_first_launch');
-
-    await tester.tap(find.text('Start reading'));
+    await tester.tap(find.byKey(ValueKey(app.state.dailyVerse.id)));
     await tester.pumpAndSettle();
-    expect(find.text('Free for your first 7 days'), findsNothing);
+    expect(find.text(app.state.dailyVerse.note), findsOne);
+
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1200);
+    await tester.pumpAndSettle();
+    await shot(tester, '01_offer_card');
+    await tester.tap(find.text('See how it works'));
+    await tester.pumpAndSettle();
+    await shot(tester, '01_trial');
+    // App Store rule 3.1.1: length, what locks and the price come first.
+    expect(find.text('Free for 7 days'), findsOne);
+    expect(find.textContaining('the whole app locks'), findsOne);
+    expect(find.textContaining('you pay Test price once'), findsOne);
+    expect(app.state.access.isOpen, isFalse);
+
+    await tester.tap(find.text('Start the 7-day Trial'));
+    await tester.pumpAndSettle();
+    expect(find.text('Verses'), findsOne);
     expect(find.text('7 free days left'), findsOne);
-    expect(app.state.welcomed, isTrue);
   });
 
-  testWidgets('first launch can go to the Bible choice', (tester) async {
+  testWidgets('the Bible can be chosen before the trial', (tester) async {
     final app = await open(tester);
-    await tester.tap(find.text('Choose your Bible and colors'));
+    await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Berean Standard Bible'));
     await tester.runAsync(
@@ -81,6 +93,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(app.state.bible.id, 'bsb');
+    await tester.tap(find.text('Stained glass'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start the 7-day Trial'), findsOne);
   });
 
   testWidgets('cards swipe both ways and turn over', (tester) async {
