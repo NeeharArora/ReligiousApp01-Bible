@@ -1,0 +1,81 @@
+name: iPhone app
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # The Mac build uses paid minutes, so it only runs when started by hand.
+  workflow_dispatch:
+    inputs:
+      simulator:
+        description: Also open the app in the iPhone simulator and take a picture
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.50.4
+  # Test builds use pretend purchases until there is a paid Apple account.
+  # BIBLE_HOST is left out until the downloadable Bibles have a public home.
+  DEFINES: --dart-define=SIMULATED_SHOP=true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flutter
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
+
+  build:
+    needs: check
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flutter
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get
+      - name: Build the app and widget, unsigned
+        run: flutter build ios --release --no-codesign $DEFINES
+      - name: Check that the widget is inside the app
+        run: test -x build/ios/iphoneos/Runner.app/PlugIns/VerseWidgetExtension.appex/VerseWidgetExtension
+      - name: Package for installing
+        run: |
+          mkdir -p out/Payload
+          cp -R build/ios/iphoneos/Runner.app out/Payload/
+          (cd out && zip -qry VerseCards-unsigned.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VerseCards-unsigned
+          path: out/VerseCards-unsigned.ipa
+      - name: Open the app in the iPhone simulator
+        if: inputs.simulator
+        run: |
+          flutter build ios --simulator --debug $DEFINES
+          device=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for r in sorted(d) if 'iOS' in r for x in d[r] if 'iPhone' in x['name']][-1])")
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" build/ios/iphonesimulator/Runner.app
+          xcrun simctl launch "$device" com.example.verseApp
+          sleep 20
+          xcrun simctl io "$device" screenshot out/simulator.png
+          # Fails if the app closed by itself after opening.
+          xcrun simctl spawn "$device" launchctl list | grep com.example.verseApp
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.simulator
+        with:
+          name: simulator-screenshot
+          path: out/simulator.png
+          if-no-files-found: ignore

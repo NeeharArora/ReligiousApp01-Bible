@@ -1,0 +1,84 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+
+/// Topics a person can filter cards and widgets by. The ids match the topics
+/// in `assets/verses.json` and the widget's `verses.json`.
+const topics = <String, String>{
+  'peace': 'Peace',
+  'hope': 'Hope',
+  'strength': 'Strength',
+  'love': 'Love',
+  'faith': 'Faith',
+  'comfort': 'Comfort',
+  'wisdom': 'Wisdom',
+  'forgiveness': 'Forgiveness',
+  'praise': 'Praise',
+  'guidance': 'Guidance',
+};
+
+class StudyNote {
+  const StudyNote(this.title, this.text);
+  final String title;
+  final String text;
+}
+
+class Verse {
+  const Verse({
+    required this.id,
+    required this.book,
+    required this.chapter,
+    required this.number,
+    required this.reference,
+    required this.topic,
+    required this.note,
+    this.study,
+  });
+
+  factory Verse.fromJson(Map<String, dynamic> json) {
+    final study = json['study'] as Map<String, dynamic>?;
+    return Verse(
+      id: json['id'] as String,
+      book: json['book'] as String,
+      chapter: json['chapter'] as int,
+      number: json['verse'] as int,
+      reference: json['ref'] as String,
+      topic: json['topic'] as String,
+      note: json['note'] as String,
+      study: study == null
+          ? null
+          : StudyNote(study['title'] as String, study['text'] as String),
+    );
+  }
+
+  final String id;
+  final String book;
+  final int chapter;
+  final int number;
+  final String reference;
+  final String topic;
+
+  /// Our own plain-English note, based on Matthew Henry's Concise Commentary.
+  final String note;
+
+  /// The Tyndale-based study note, shown unedited. Not every verse has one.
+  final StudyNote? study;
+}
+
+Future<List<Verse>> loadVerses(AssetBundle bundle) async {
+  final raw = jsonDecode(await bundle.loadString('assets/verses.json')) as List;
+  return [for (final v in raw) Verse.fromJson(v as Map<String, dynamic>)];
+}
+
+/// Position of the free daily verse in a list of [length] verses.
+///
+/// `VerseWidget.swift` uses the same rule, so the widget and the app always
+/// show the same verse on the same day. Change both together.
+int dailyIndex(DateTime now, int length) {
+  final days = DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+  ).difference(DateTime.utc(1970)).inDays;
+  return (days * 37) % length;
+}

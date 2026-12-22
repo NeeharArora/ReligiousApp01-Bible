@@ -1,0 +1,153 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:verse_app/src/data/bible.dart';
+import 'package:verse_app/src/data/content.dart';
+import 'package:verse_app/src/services/access.dart';
+import 'package:verse_app/src/services/bible_store.dart';
+import 'package:verse_app/src/services/shop.dart';
+
+import 'support.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => now = DateTime(2026, 12, 25, 9));
+
+  test(
+    'every card has text in both built-in Bibles, a note and a topic',
+    () async {
+      final verses = await loadVerses(rootBundle);
+      expect(verses, hasLength(100));
+      expect({for (final v in verses) v.id}, hasLength(100));
+      for (final info in bibleCatalog.where((b) => b.isBuiltIn)) {
+        final bible = Bible.parse(
+          await rootBundle.loadString('assets/bibles/${info.id}.json'),
+        );
+        for (final v in verses) {
+          expect(
+            bible.text(v.book, v.chapter, v.number),
+            isNotNull,
+            reason: '${info.id} ${v.reference}',
+          );
+        }
+      }
+      for (final v in verses) {
+        expect(topics, contains(v.topic));
+        expect(v.note.split(' ').length, inInclusiveRange(60, 100));
+      }
+    },
+  );
+
+  test('the widget carries the same verses in the same order', () async {
+    final verses = await loadVerses(rootBundle);
+    final widget = jsonDecode(
+      File('ios/VerseWidget/verses.json').readAsStringSync(),
+    ) as List;
+    expect([for (final w in widget) w['id']], [for (final v in verses) v.id]);
+  });
+
+  test('the daily verse changes each day and repeats only after all', () {
+    final seen = {
+      for (var i = 0; i < 100; i++) dailyIndex(DateTime(2026, 1, 1 + i), 100),
+    };
+    expect(seen, hasLength(100));
+    expect(
+      dailyIndex(DateTime(2026, 5, 5, 0, 1), 100),
+      dailyIndex(DateTime(2026, 5, 5, 23, 59), 100),
+    );
+    // VerseWidget.swift must give the same answer for this date.
+    expect(dailyIndex(DateTime(2026, 12, 25), 100), 20812 * 37 % 100);
+  });
+
+  group('trial and payment', () {
+    test('trial opens everything for 7 days, then one verse a day', () async {
+      final app = await makeApp();
+      expect(app.state.access.level, AccessLevel.notStarted);
+      expect(app.state.deck, hasLength(1));
+
+      await app.shop.buy(ShopProduct.trial);
+      expect(app.state.deck, hasLength(100));
+      expect(app.state.access.trialDaysLeft, 7);
+
+      now = now.add(const Duration(days: 6, hours: 23));
+      expect(app.state.access.level, AccessLevel.trial);
+      expect(app.state.access.trialDaysLeft, 1);
+
+      now = now.add(const Duration(hours: 1));
+      expect(app.state.access.level, AccessLevel.ended);
+      expect(app.state.deck, [app.state.dailyVerse]);
+    });
+
+    test('starting or restoring again does not extend the trial', () async {
+      final app = await makeApp();
+      await app.shop.buy(ShopProduct.trial);
+      final end = app.state.access.trialEndsAt;
+      now = now.add(const Duration(days: 8));
+      await app.shop.buy(ShopProduct.trial);
+      await app.shop.restore();
+      expect(app.state.access.trialEndsAt, end);
+      expect(app.state.access.level, AccessLevel.ended);
+    });
+
+    test('paying unlocks for good and tells the widget', () async {
+      final app = await makeApp();
+      expect(app.widgets.published.last.openUntil!.millisecondsSinceEpoch, 0);
+      await app.shop.buy(ShopProduct.unlock);
+      now = now.add(const Duration(days: 4000));
+      expect(app.state.access.level, AccessLevel.unlocked);
+      expect(app.widgets.published.last.openUntil, isNull);
+    });
+  });
+
+  group('downloads', () {
+    final kjv = bibleInfo('kjv');
+    final file = File('downloads/kjv.json');
+
+    test(
+      'a downloaded Bible is used, sent to the widget and removable',
+      () async {
+        final app = await makeApp(
+          client: MockClient.streaming((request, _) async {
+            expect(request.url.toString(), 'https://bibles.test/kjv.json');
+            return http.StreamedResponse(file.openRead(), 200);
+          }),
+        );
+        await app.state.downloadBible(kjv);
+        await app.state.setBible(kjv);
+        final john = app.state.verses.firstWhere((v) => v.id == 'JHN-3-16');
+        expect(app.state.textOf(john).text, contains('only begotten Son'));
+        expect(app.widgets.published.last.downloadedTexts, hasLength(100));
+
+        await app.state.removeBible(kjv);
+        expect(app.state.bible.id, defaultBibleId);
+        expect(app.state.textOf(john).text, contains('only born Son'));
+        expect(app.widgets.published.last.downloadedTexts, isNull);
+      },
+      skip: !file.existsSync(),
+    );
+
+    test('a damaged file is refused', () async {
+      final app = await makeApp(
+        client: MockClient((_) async => http.Response('{}', 200)),
+      );
+      await expectLater(
+        app.state.downloadBible(kjv),
+        throwsA(isA<DownloadException>()),
+      );
+      expect(app.state.bibles.isInstalled(kjv), isFalse);
+      expect(app.state.downloadProgress(kjv), isNull);
+    });
+
+    test('a broken saved Bible falls back to the default', () async {
+      final app = await makeApp();
+      File('${app.directory.path}/kjv.json').writeAsStringSync('{broken');
+      await app.state.setBible(kjv);
+      expect(app.state.bible.id, defaultBibleId);
+      expect(app.state.textOf(app.state.verses.first).text, isNotEmpty);
+    });
+  });
+}

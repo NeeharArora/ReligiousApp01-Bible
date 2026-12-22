@@ -1,0 +1,226 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:verse_app/src/app.dart';
+import 'package:verse_app/src/ui/card_theme.dart';
+import 'package:verse_app/src/ui/verse_card.dart';
+import 'package:verse_app/src/ui/wallpaper_screen.dart';
+
+import 'support.dart';
+
+/// Run with `--update-goldens` to refresh the pictures in test/shots.
+Future<void> shot(WidgetTester tester, String name) =>
+    expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/$name.png'));
+
+Future<TestApp> open(
+  WidgetTester tester, {
+  Map<String, Object> saved = const {},
+  Size size = const Size(393, 852),
+}) async {
+  tester.view.physicalSize = size * 2;
+  tester.view.devicePixelRatio = 2;
+  tester.view.padding = const FakeViewPadding(top: 118, bottom: 68);
+  addTearDown(tester.view.reset);
+  final app = (await tester.runAsync(() => makeApp(saved: saved)))!;
+  await tester.pumpWidget(VerseApp(state: app.state));
+  await tester.pumpAndSettle();
+  return app;
+}
+
+Map<String, Object> get trial => {
+  'welcomed': true,
+  'trial_started_at': startedToday,
+};
+
+void main() {
+  setUpAll(() async {
+    Future<void> font(String family, List<String> files) async {
+      final loader = FontLoader(family);
+      for (final f in files) {
+        loader.addFont(rootBundle.load(f));
+      }
+      await loader.load();
+    }
+
+    await font('EBGaramond', [
+      'assets/fonts/EBGaramond_400Regular.ttf',
+      'assets/fonts/EBGaramond_600SemiBold.ttf',
+    ]);
+    // Only for readable pictures; the phone uses its own system font.
+    final cache = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts';
+    Future<void> sdkFont(String family, String file) async {
+      final data = File('$cache/material_fonts/$file').readAsBytesSync();
+      final loader = FontLoader(family)
+        ..addFont(Future.value(ByteData.sublistView(data)));
+      await loader.load();
+    }
+
+    await sdkFont('MaterialIcons', 'MaterialIcons-Regular.otf');
+    await sdkFont('Roboto', 'Roboto-Regular.ttf');
+  });
+  setUp(() => now = DateTime(2026, 12, 25, 9));
+
+  testWidgets('first launch: choose a Bible, then see and start the trial', (
+    tester,
+  ) async {
+    final app = await open(tester);
+    await shot(tester, '01_choose_bible');
+    await tester.tap(find.text('Berean Standard Bible'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 1500)),
+    );
+    await tester.pumpAndSettle();
+    expect(app.state.bible.id, 'bsb');
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await shot(tester, '02_trial');
+    expect(
+      find.textContaining('After 7 days, everything above locks'),
+      findsOne,
+    );
+    expect(find.textContaining('Test price'), findsOne);
+
+    await tester.tap(find.text('Start the 7-day trial'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Go to the cards'));
+    await tester.pumpAndSettle();
+    expect(find.text('7 days left in your trial'), findsOne);
+  });
+
+  testWidgets('cards swipe both ways and turn over', (tester) async {
+    final app = await open(tester, saved: trial);
+    final deck = app.state.deck;
+    await shot(tester, '03_card_front');
+
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(find.text(deck[1].reference).hitTestable(), findsOne);
+    await tester.fling(find.byType(PageView), const Offset(300, 0), 1200);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(ValueKey(deck[0].id)));
+    await tester.pumpAndSettle();
+    expect(find.text(deck[0].note), findsOne);
+    await shot(tester, '04_card_back');
+
+    await tester.tap(find.byKey(ValueKey(deck[0].id)));
+    await tester.pumpAndSettle();
+    expect(find.text(deck[0].note), findsNothing);
+  });
+
+  testWidgets('a topic narrows the cards', (tester) async {
+    final app = await open(tester, saved: trial);
+    await tester.tap(find.text('Peace'));
+    await tester.pumpAndSettle();
+    expect(app.state.deck, hasLength(10));
+    expect(app.state.deck.every((v) => v.topic == 'peace'), isTrue);
+  });
+
+  testWidgets('after the trial only the daily verse is open', (tester) async {
+    await open(
+      tester,
+      saved: {
+        'welcomed': true,
+        'trial_started_at': now
+            .subtract(const Duration(days: 9))
+            .millisecondsSinceEpoch,
+      },
+    );
+    expect(find.text("Today's verse"), findsOne);
+    expect(find.byType(ChoiceChip), findsNothing);
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1200);
+    await tester.pumpAndSettle();
+    await shot(tester, '05_trial_ended');
+    await tester.tap(find.text('Unlock everything'));
+    await tester.pumpAndSettle();
+    expect(find.text('Keep every card open'), findsOne);
+  });
+
+  testWidgets('tapping the widget opens that verse', (tester) async {
+    final app = await open(tester, saved: {...trial, 'topic': 'peace'});
+    app.widgets.opened.add('PSA-23-1');
+    await tester.pumpAndSettle();
+    expect(find.text('Psalm 23:1').hitTestable(), findsOne);
+  });
+
+  testWidgets('settings, guide and wallpapers', (tester) async {
+    await open(tester, saved: {...trial, 'theme': 'blue'});
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await shot(tester, '06_settings');
+    await tester.tap(find.text('Add the verse widget'));
+    await tester.pumpAndSettle();
+    await shot(tester, '07_widget_guide');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Wallpapers'));
+    await tester.pumpAndSettle();
+    await shot(tester, '08_wallpapers');
+    await tester.tap(find.bySemanticsLabel('Royal purple, light rays'));
+    await tester.pumpAndSettle();
+    await shot(tester, '09_wallpaper_preview');
+  });
+
+  testWidgets('all five colors', (tester) async {
+    final app = await open(tester, saved: trial, size: const Size(1500, 560));
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Row(
+          children: [
+            for (final (i, t) in verseCardThemes.indexed)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: VerseCard(
+                      verse: app.state.verses[i],
+                      text: app.state.textOf(app.state.verses[i]).text,
+                      source: app.state.bible,
+                      theme: t,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    await shot(tester, '10_colors');
+  });
+
+  testWidgets('screens fit a small phone with large text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final app = await open(tester, saved: trial, size: const Size(375, 667));
+    await tester.tap(find.byKey(ValueKey(app.state.deck[0].id)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a wallpaper is drawn at full phone resolution', (tester) async {
+    final bytes = await tester.runAsync(
+      () => renderWallpaper(
+        WallpaperPainter(
+          theme: verseCardThemes[2],
+          ornament: Ornament.window,
+          text: 'Be still.',
+          reference: 'Psalm 46:10',
+        ),
+        const Size(1179, 2556),
+      ),
+    );
+    final header = ByteData.sublistView(bytes!, 16, 24);
+    expect((header.getUint32(0), header.getUint32(4)), (1179, 2556));
+  });
+}

@@ -1,0 +1,184 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'data/bible.dart';
+import 'data/content.dart';
+import 'services/access.dart';
+import 'services/bible_store.dart';
+import 'services/widget_bridge.dart';
+import 'ui/card_theme.dart';
+
+const allTopics = 'all';
+
+/// The person's choices, plus the content they lead to.
+class AppState extends ChangeNotifier {
+  AppState({
+    required this._prefs,
+    required this.verses,
+    required this.bibles,
+    required this.access,
+    required this.widgets,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now {
+    access.addListener(_accessChanged);
+  }
+
+  final SharedPreferences _prefs;
+  final List<Verse> verses;
+  final BibleStore bibles;
+  final Access access;
+  final WidgetBridge widgets;
+  final DateTime Function() _clock;
+
+  Bible? _bible;
+  Bible? _fallback;
+  final _downloads = <String, double>{};
+
+  bool get welcomed => _prefs.getBool('welcomed') ?? false;
+  String get topic => _prefs.getString('topic') ?? allTopics;
+  VerseCardTheme get theme => verseCardTheme(_prefs.getString('theme'));
+
+  BibleInfo get bible {
+    final info = bibleInfo(_prefs.getString('bible') ?? defaultBibleId);
+    return bibles.isInstalled(info) ? info : bibleInfo(defaultBibleId);
+  }
+
+  Verse get dailyVerse => verses[dailyIndex(_clock(), verses.length)];
+
+  /// The cards to swipe through: today's verse first, then the rest.
+  List<Verse> get deck {
+    final daily = dailyVerse;
+    if (!access.isOpen) return [daily];
+    final pool = topic == allTopics
+        ? verses
+        : verses.where((v) => v.topic == topic).toList();
+    final start = pool.indexOf(daily);
+    if (start < 0) return pool;
+    return [...pool.skip(start), ...pool.take(start)];
+  }
+
+  /// The verse text and the Bible it came from. When the chosen Bible leaves
+  /// a verse out, the default Bible fills in and is named on the card.
+  ({String text, BibleInfo source}) textOf(Verse v) {
+    final own = _bible?.text(v.book, v.chapter, v.number);
+    if (own != null) return (text: own, source: bible);
+    return (
+      text: _fallback?.text(v.book, v.chapter, v.number) ?? '',
+      source: bibleInfo(defaultBibleId),
+    );
+  }
+
+  Future<void> start() async {
+    await _loadBible();
+    await _publish();
+  }
+
+  Future<void> _loadBible() async {
+    _fallback ??= await bibles.load(defaultBibleId);
+    final id = bible.id;
+    if (id == defaultBibleId) {
+      _bible = _fallback;
+      return;
+    }
+    try {
+      _bible = await bibles.load(id);
+    } on Exception {
+      // An unreadable download is removed, so the default Bible takes over.
+      if (!bible.isBuiltIn) await bibles.remove(bibleInfo(id));
+      _bible = _fallback;
+    }
+  }
+
+  Future<void> _set(String key, String value) async {
+    await _prefs.setString(key, value);
+    notifyListeners();
+    await _publish();
+  }
+
+  Future<void> setTopic(String value) => _set('topic', value);
+  Future<void> setTheme(VerseCardTheme value) => _set('theme', value.id);
+
+  Future<void> setBible(BibleInfo info) async {
+    await _prefs.setString('bible', info.id);
+    await _loadBible();
+    notifyListeners();
+    await _publish();
+  }
+
+  Future<void> finishWelcome() async {
+    await _prefs.setBool('welcomed', true);
+    notifyListeners();
+  }
+
+  /// Progress from 0 to 1 while a Bible is downloading, otherwise null.
+  double? downloadProgress(BibleInfo info) => _downloads[info.id];
+
+  Future<void> downloadBible(BibleInfo info) async {
+    if (_downloads.containsKey(info.id)) return;
+    _downloads[info.id] = 0;
+    notifyListeners();
+    try {
+      await bibles.download(
+        info,
+        onProgress: (p) {
+          _downloads[info.id] = p;
+          notifyListeners();
+        },
+      );
+    } finally {
+      _downloads.remove(info.id);
+      notifyListeners();
+    }
+  }
+
+  Future<void> removeBible(BibleInfo info) async {
+    final wasChosen = bible.id == info.id;
+    await bibles.remove(info);
+    if (wasChosen) {
+      await setBible(bibleInfo(defaultBibleId));
+    } else {
+      notifyListeners();
+    }
+  }
+
+  void _accessChanged() {
+    notifyListeners();
+    unawaited(_publish());
+  }
+
+  Future<void> _publish() => widgets.publish(
+    WidgetSnapshot(
+      bible: bible.id,
+      bibleLabel: bible.abbreviation,
+      theme: theme.id,
+      topic: topic,
+      openUntil: switch (access.level) {
+        AccessLevel.unlocked => null,
+        AccessLevel.trial => access.trialEndsAt,
+        _ => DateTime.fromMillisecondsSinceEpoch(0),
+      },
+      downloadedTexts: bible.isBuiltIn
+          ? null
+          : {for (final v in verses) v.id: textOf(v).text},
+    ),
+  );
+
+  @override
+  void dispose() {
+    access.removeListener(_accessChanged);
+    super.dispose();
+  }
+}
+
+class AppScope extends InheritedNotifier<AppState> {
+  const AppScope({
+    super.key,
+    required AppState super.notifier,
+    required super.child,
+  });
+
+  static AppState of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;
+}
