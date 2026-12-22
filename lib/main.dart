@@ -12,7 +12,6 @@ import 'src/services/access.dart';
 import 'src/services/bible_store.dart';
 import 'src/services/shop.dart';
 import 'src/services/widget_bridge.dart';
-import 'src/ui/settings_screen.dart';
 
 /// Builds for testing without a paid Apple Developer account set this.
 /// Never set it for an App Store build.
@@ -21,7 +20,6 @@ const _simulatedShop = bool.fromEnvironment('SIMULATED_SHOP');
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  registerFontLicense();
   final prefs = await SharedPreferences.getInstance();
   final support = await getApplicationSupportDirectory();
   final Shop shop = _simulatedShop ? SimulatedShop() : AppStoreShop();

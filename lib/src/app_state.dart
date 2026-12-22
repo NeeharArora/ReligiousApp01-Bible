@@ -38,7 +38,25 @@ class AppState extends ChangeNotifier {
 
   bool get welcomed => _prefs.getBool('welcomed') ?? false;
   String get topic => _prefs.getString('topic') ?? allTopics;
-  VerseCardTheme get theme => verseCardTheme(_prefs.getString('theme'));
+
+  /// The id of a palette or of a single color.
+  String get color {
+    final id = _prefs.getString('theme');
+    return isColorChoice(id) ? id! : cardPalettes.first.id;
+  }
+
+  /// The color and shape of a verse's card.
+  ({VerseCardTheme theme, Motif motif}) lookOf(Verse v) {
+    final inTopic = _pool.indexOf(v);
+    final position = inTopic < 0 ? verses.indexOf(v) : inTopic;
+    return (
+      theme: themeAt(color, position),
+      motif: Motif.values[position % Motif.values.length],
+    );
+  }
+
+  /// The color for screens that show no particular verse.
+  VerseCardTheme get theme => lookOf(dailyVerse).theme;
 
   BibleInfo get bible {
     final info = bibleInfo(_prefs.getString('bible') ?? defaultBibleId);
@@ -47,13 +65,16 @@ class AppState extends ChangeNotifier {
 
   Verse get dailyVerse => verses[dailyIndex(_clock(), verses.length)];
 
+  /// The verses of the chosen topic, or all of them.
+  List<Verse> get _pool => topic == allTopics || !access.isOpen
+      ? verses
+      : verses.where((v) => v.topic == topic).toList();
+
   /// The cards to swipe through: today's verse first, then the rest.
   List<Verse> get deck {
     final daily = dailyVerse;
     if (!access.isOpen) return [daily];
-    final pool = topic == allTopics
-        ? verses
-        : verses.where((v) => v.topic == topic).toList();
+    final pool = _pool;
     final start = pool.indexOf(daily);
     if (start < 0) return pool;
     return [...pool.skip(start), ...pool.take(start)];
@@ -98,7 +119,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> setTopic(String value) => _set('topic', value);
-  Future<void> setTheme(VerseCardTheme value) => _set('theme', value.id);
+  Future<void> setColor(String id) => _set('theme', id);
 
   Future<void> setBible(BibleInfo info) async {
     await _prefs.setString('bible', info.id);
@@ -152,7 +173,7 @@ class AppState extends ChangeNotifier {
     WidgetSnapshot(
       bible: bible.id,
       bibleLabel: bible.abbreviation,
-      theme: theme.id,
+      theme: color,
       topic: topic,
       openUntil: switch (access.level) {
         AccessLevel.unlocked => null,

@@ -39,16 +39,27 @@ enum TopicChoice: String, AppEnum {
 }
 
 enum ColorChoice: String, AppEnum {
-  case app, purple, gold, blue, crimson, white
+  case app
+  case mixed, glass, easter, cathedral
+  case purple, gold, blue, white, crimson, sky, green, rose, midnight, sand
 
   static var typeDisplayRepresentation: TypeDisplayRepresentation = "Color"
   static var caseDisplayRepresentations: [ColorChoice: DisplayRepresentation] = [
     .app: "Same as the app",
-    .purple: "Royal purple",
+    .mixed: "Church year",
+    .glass: "Stained glass",
+    .easter: "Easter morning",
+    .cathedral: "Cathedral",
+    .purple: "Violet",
     .gold: "Gold",
-    .blue: "Deep blue",
+    .blue: "Marian blue",
+    .white: "White",
     .crimson: "Crimson",
-    .white: "White and gold",
+    .sky: "Sky",
+    .green: "Green",
+    .rose: "Rose",
+    .midnight: "Black",
+    .sand: "Sand",
   ]
 }
 
@@ -127,7 +138,7 @@ struct SharedChoices {
       bible: store?.string(forKey: "bible") ?? "web",
       bibleLabel: store?.string(forKey: "bible_label") ?? "WEB",
       topic: store?.string(forKey: "topic") ?? "all",
-      theme: store?.string(forKey: "theme") ?? "purple",
+      theme: store?.string(forKey: "theme") ?? "mixed",
       openUntil: openUntil,
       texts: texts ?? [:])
   }
@@ -146,7 +157,7 @@ struct VerseEntry: TimelineEntry {
 
   static let sample = VerseEntry(
     date: .now, id: "PSA-23-1", text: "The LORD is my shepherd; I shall lack nothing.",
-    reference: "Psalm 23:1", bible: "WEB", theme: .named("purple"))
+    reference: "Psalm 23:1", bible: "WEB", theme: .sample)
 }
 
 enum VersePicker {
@@ -178,7 +189,8 @@ enum VersePicker {
     let hours = isOpen ? intent.pace.hours : 24
     let turn = localHour(date, calendar: calendar) / hours
     // The same rule as `dailyIndex` in content.dart. Change both together.
-    let verse = pool[(turn * 37) % pool.count]
+    let position = (turn * 37) % pool.count
+    let verse = pool[position]
 
     let bible = isOpen && intent.bible != .app ? intent.bible.rawValue : shared.bible
     let text: String
@@ -193,7 +205,7 @@ enum VersePicker {
     let theme = isOpen && intent.color != .app ? intent.color.rawValue : shared.theme
     return VerseEntry(
       date: date, id: verse.id, text: text, reference: verse.ref, bible: label,
-      theme: .named(theme))
+      theme: .named(theme, position: position))
   }
 
   /// When the widget should next change: each turn, and when the trial ends.
@@ -238,14 +250,41 @@ struct WidgetTheme {
   let ink: Color
   let accent: Color
 
-  static func named(_ id: String) -> WidgetTheme {
-    switch id {
-    case "gold": .init(0xF0D48A, 0xC79A3B, 0x2E1E05, 0x5E3F08)
-    case "blue": .init(0x1F4480, 0x0B1B3A, 0xF6F4EC, 0xE0C077)
-    case "crimson": .init(0x8E1B2C, 0x430A14, 0xFCF3EA, 0xEBC884)
-    case "white": .init(0xFFFFFF, 0xF5ECD8, 0x33270F, 0x8A6414)
-    default: .init(0x4B2A7B, 0x24103F, 0xFBF6EA, 0xE3C278)
-    }
+  private static let colors: [String: WidgetTheme] = [
+    "purple": .init(0x553486, 0x3A2168, 0xFFFFFF, 0xEBDCA8),
+    "gold": .init(0xF4D680, 0xE2B44F, 0x2B1D04, 0x4A3002),
+    "blue": .init(0x2A5298, 0x17356E, 0xFFFFFF, 0xD3E3FF),
+    "white": .init(0xFFFFFF, 0xF7F1E4, 0x1D1D1F, 0x6E4E08),
+    "crimson": .init(0xA3283B, 0x741526, 0xFFFFFF, 0xFFDDC8),
+    "sky": .init(0xD3E6F7, 0xADCEEA, 0x10263D, 0x173D61),
+    "green": .init(0x235C43, 0x174434, 0xFFFFFF, 0xF0E2AE),
+    "rose": .init(0xF6DADA, 0xE8BABC, 0x3A1418, 0x6B1F28),
+    "midnight": .init(0x262833, 0x0D0E14, 0xFFFFFF, 0xE5C476),
+    "sand": .init(0xECE0CB, 0xD9C6A6, 0x2E2212, 0x573A10),
+  ]
+
+  private static let palettes: [String: [String]] = [
+    "mixed": [
+      "purple", "gold", "blue", "white", "crimson", "sky", "green", "rose", "midnight", "sand",
+    ],
+    "glass": [
+      "blue", "crimson", "gold", "green", "purple",
+    ],
+    "easter": [
+      "white", "gold", "sky", "rose", "sand",
+    ],
+    "cathedral": [
+      "midnight", "gold", "purple", "sand", "crimson",
+    ],
+  ]
+
+  static let sample = colors["purple"]!
+
+  /// The same rule as `themeAt` in card_theme.dart.
+  static func named(_ choice: String, position: Int) -> WidgetTheme {
+    if let color = colors[choice] { return color }
+    let ids = palettes[choice] ?? palettes["mixed"]!
+    return colors[ids[position % ids.count]] ?? sample
   }
 
   private init(_ top: UInt32, _ bottom: UInt32, _ ink: UInt32, _ accent: UInt32) {
@@ -274,23 +313,22 @@ struct VerseWidgetView: View {
   }
 
   var body: some View {
-    VStack(spacing: family == .systemLarge ? 14 : 6) {
-      Spacer(minLength: 0)
+    VStack(alignment: .leading, spacing: family == .systemLarge ? 14 : 6) {
       Text(entry.text)
-        .font(.system(size: textSize, design: .serif))
+        .font(.system(size: textSize, weight: .bold))
         .foregroundStyle(entry.theme.ink)
-        .multilineTextAlignment(.center)
+        .multilineTextAlignment(.leading)
         .minimumScaleFactor(0.5)
       Spacer(minLength: 0)
       Text(family == .systemSmall ? entry.reference : "\(entry.reference) · \(entry.bible)")
-        .font(.system(size: family == .systemLarge ? 17 : 12, weight: .semibold, design: .serif))
+        .font(.system(size: family == .systemLarge ? 17 : 12, weight: .semibold))
         .foregroundStyle(entry.theme.accent)
         // On a tinted Home Screen the reference takes the person's tint.
         .widgetAccentable()
         .lineLimit(1)
         .minimumScaleFactor(0.7)
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     .widgetURL(entry.link)
     .containerBackground(for: .widget) {
       LinearGradient(

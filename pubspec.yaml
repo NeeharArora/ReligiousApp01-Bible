@@ -66,16 +66,6 @@ flutter:
   assets:
     - assets/verses.json
     - assets/bibles/
-    - assets/fonts/OFL.txt
-  fonts:
-    - family: EBGaramond
-      fonts:
-        - asset: assets/fonts/EBGaramond_400Regular.ttf
-        - asset: assets/fonts/EBGaramond_600SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/EBGaramond_400Regular_Italic.ttf
-          style: italic
-
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

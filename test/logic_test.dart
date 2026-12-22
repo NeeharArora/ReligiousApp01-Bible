@@ -1,15 +1,18 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:verse_app/src/app_state.dart';
 import 'package:verse_app/src/data/bible.dart';
 import 'package:verse_app/src/data/content.dart';
 import 'package:verse_app/src/services/access.dart';
 import 'package:verse_app/src/services/bible_store.dart';
 import 'package:verse_app/src/services/shop.dart';
+import 'package:verse_app/src/ui/card_theme.dart';
 
 import 'support.dart';
 
@@ -148,6 +151,69 @@ void main() {
       await app.state.setBible(kjv);
       expect(app.state.bible.id, defaultBibleId);
       expect(app.state.textOf(app.state.verses.first).text, isNotEmpty);
+    });
+  });
+
+  group('colors', () {
+    double contrast(Color a, Color b) {
+      final (x, y) = (a.computeLuminance(), b.computeLuminance());
+      return (max(x, y) + .05) / (min(x, y) + .05);
+    }
+
+    test('text is readable on every color', () {
+      for (final t in verseCardThemes) {
+        // Text at the top crosses one soft layer of the shapes behind it, and
+        // the reference at the bottom crosses up to three.
+        for (final (ground, layers) in [(t.top, 1), (t.bottom, 3)]) {
+          var shaded = ground;
+          for (var i = 0; i <= layers; i++) {
+            expect(contrast(t.ink, shaded), greaterThan(4.5), reason: t.id);
+            expect(contrast(t.accent, shaded), greaterThan(4.5), reason: t.id);
+            shaded = Color.alphaBlend(t.ink.withValues(alpha: .055), shaded);
+          }
+        }
+      }
+    });
+
+    test(
+      'neighbors differ in every palette, with and without a topic',
+      () async {
+        final app = await makeApp(
+          saved: {'welcomed': true, 'trial_started_at': startedToday},
+        );
+        for (final p in cardPalettes) {
+          await app.state.setColor(p.id);
+          for (final topic in [allTopics, ...topics.keys]) {
+            await app.state.setTopic(topic);
+            final ids = [
+              for (final v in app.state.deck) app.state.lookOf(v).theme.id,
+            ];
+            for (var i = 1; i < ids.length; i++) {
+              expect(ids[i], isNot(ids[i - 1]), reason: '${p.id} $topic');
+            }
+          }
+        }
+      },
+    );
+
+    test('the widget has the same colors and palettes', () {
+      final swift = File('ios/VerseWidget/VerseWidget.swift')
+          .readAsStringSync();
+      String hex(Color c) =>
+          '0x${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+      for (final t in verseCardThemes) {
+        expect(
+          swift,
+          contains(
+            '"${t.id}": .init(${[t.top, t.bottom, t.ink, t.accent].map(hex).join(', ')})',
+          ),
+        );
+        expect(swift, contains('.${t.id}: "${t.name}"'));
+      }
+      for (final p in cardPalettes) {
+        expect(swift, contains(p.themeIds.map((id) => '"$id"').join(', ')));
+        expect(swift, contains('.${p.id}: "${p.name}"'));
+      }
     });
   });
 }

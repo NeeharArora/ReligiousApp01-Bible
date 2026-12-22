@@ -28,4 +28,4 @@ widget, and wallpapers. Android has not been started.
 
 Study notes: Aquifer Open Study Notes © 2026 Mission Mutual, adapted from Tyndale Open Study Notes
 © 2023 Tyndale House Publishers, CC BY-SA 4.0. Our notes are based on Matthew Henry's Concise
-Commentary (public domain). Bible texts are from eBible.org. EB Garamond is under the SIL OFL 1.1.
+Commentary (public domain). Bible texts are from eBible.org.

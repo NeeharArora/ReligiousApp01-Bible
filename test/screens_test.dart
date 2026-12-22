@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:verse_app/src/app.dart';
 import 'package:verse_app/src/ui/card_theme.dart';
+import 'package:verse_app/src/ui/modules.dart';
 import 'package:verse_app/src/ui/verse_card.dart';
 import 'package:verse_app/src/ui/wallpaper_screen.dart';
 
@@ -36,29 +37,23 @@ Map<String, Object> get trial => {
 
 void main() {
   setUpAll(() async {
-    Future<void> font(String family, List<String> files) async {
+    // Only for readable pictures; the phone uses its own system font.
+    final cache = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts';
+    Future<void> sdkFont(String family, List<String> files) async {
       final loader = FontLoader(family);
       for (final f in files) {
-        loader.addFont(rootBundle.load(f));
+        final data = File('$cache/material_fonts/$f').readAsBytesSync();
+        loader.addFont(Future.value(ByteData.sublistView(data)));
       }
       await loader.load();
     }
 
-    await font('EBGaramond', [
-      'assets/fonts/EBGaramond_400Regular.ttf',
-      'assets/fonts/EBGaramond_600SemiBold.ttf',
+    await sdkFont('MaterialIcons', ['MaterialIcons-Regular.otf']);
+    await sdkFont('Roboto', [
+      'Roboto-Regular.ttf',
+      'Roboto-Medium.ttf',
+      'Roboto-Bold.ttf',
     ]);
-    // Only for readable pictures; the phone uses its own system font.
-    final cache = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts';
-    Future<void> sdkFont(String family, String file) async {
-      final data = File('$cache/material_fonts/$file').readAsBytesSync();
-      final loader = FontLoader(family)
-        ..addFont(Future.value(ByteData.sublistView(data)));
-      await loader.load();
-    }
-
-    await sdkFont('MaterialIcons', 'MaterialIcons-Regular.otf');
-    await sdkFont('Roboto', 'Roboto-Regular.ttf');
   });
   setUp(() => now = DateTime(2026, 12, 25, 9));
 
@@ -130,7 +125,7 @@ void main() {
       },
     );
     expect(find.text("Today's verse"), findsOne);
-    expect(find.byType(ChoiceChip), findsNothing);
+    expect(find.text('Peace'), findsNothing);
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1200);
     await tester.pumpAndSettle();
     await shot(tester, '05_trial_ended');
@@ -151,6 +146,8 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await shot(tester, '06_settings');
+    await tester.scrollUntilVisible(find.text('Add the verse widget'), 200);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Add the verse widget'));
     await tester.pumpAndSettle();
     await shot(tester, '07_widget_guide');
@@ -158,37 +155,57 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Wallpapers'));
+    await tester.tap(find.text('Wallpapers'));
     await tester.pumpAndSettle();
     await shot(tester, '08_wallpapers');
-    await tester.tap(find.bySemanticsLabel('Royal purple, light rays'));
+    await tester.tap(find.text('Halo'));
+    await tester.tap(find.bySemanticsLabel('Gold'));
     await tester.pumpAndSettle();
-    await shot(tester, '09_wallpaper_preview');
+    await shot(tester, '09_wallpaper_choices');
   });
 
-  testWidgets('all five colors', (tester) async {
-    final app = await open(tester, saved: trial, size: const Size(1500, 560));
+  testWidgets('a palette or a single color changes the cards', (tester) async {
+    final app = await open(tester, saved: trial);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Stained glass'));
+    await tester.tap(find.text('Stained glass'));
+    await tester.pumpAndSettle();
+    expect(app.state.color, 'glass');
+    expect(app.widgets.published.last.theme, 'glass');
+    await tester.scrollUntilVisible(find.bySemanticsLabel('Rose'), 200);
+    await tester.ensureVisible(find.bySemanticsLabel('Rose'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Rose'));
+    await tester.pumpAndSettle();
+    expect(app.state.lookOf(app.state.deck.first).theme.id, 'rose');
+    expect(find.textContaining('Rose, for'), findsOne);
+  });
+
+  testWidgets('all ten colors', (tester) async {
+    final app = await open(tester, saved: trial, size: const Size(1700, 1100));
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        home: Row(
-          children: [
-            for (final (i, t) in verseCardThemes.indexed)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: VerseCard(
-                      verse: app.state.verses[i],
-                      text: app.state.textOf(app.state.verses[i]).text,
-                      source: app.state.bible,
-                      theme: t,
-                    ),
-                  ),
+        theme: appTheme(Brightness.light),
+        home: Material(
+          child: GridView.count(
+            padding: const EdgeInsets.all(20),
+            crossAxisCount: 5,
+            mainAxisSpacing: 20,
+            crossAxisSpacing: 20,
+            childAspectRatio: .62,
+            children: [
+              for (final (i, t) in verseCardThemes.indexed)
+                VerseCard(
+                  verse: app.state.verses[i],
+                  text: app.state.textOf(app.state.verses[i]).text,
+                  source: app.state.bible,
+                  theme: t,
+                  motif: Motif.values[i % 3],
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -213,7 +230,7 @@ void main() {
       () => renderWallpaper(
         WallpaperPainter(
           theme: verseCardThemes[2],
-          ornament: Ornament.window,
+          motif: Motif.cross,
           text: 'Be still.',
           reference: 'Psalm 46:10',
         ),

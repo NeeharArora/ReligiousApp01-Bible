@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import 'card_theme.dart';
+import 'modules.dart';
 
 /// iPhone does not let an app add its own widget, so this shows the person how.
 class WidgetGuideScreen extends StatelessWidget {
@@ -33,29 +34,36 @@ class WidgetGuideScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final theme = AppScope.of(context).theme;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Verse widget')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 40),
+    Widget steps(String title, List<(String, String)> steps, int first) => Tile(
+      title: title,
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+      child: Column(
         children: [
-          Text('Add it to your Home Screen', style: text.titleLarge),
-          const SizedBox(height: 12),
-          for (final (i, step) in _add.indexed)
-            _Step(number: i + 1, step: step, picture: _Picture(i, theme)),
-          const SizedBox(height: 20),
-          Text('Change what it shows', style: text.titleLarge),
-          const SizedBox(height: 12),
-          for (final (i, step) in _change.indexed)
-            _Step(number: i + 1, step: step, picture: _Picture(4 + i, theme)),
-          const SizedBox(height: 12),
-          Text(
+          for (final (i, step) in steps.indexed)
+            _Step(
+              number: i + 1,
+              step: step,
+              picture: _Picture(first + i, theme),
+            ),
+        ],
+      ),
+    );
+    return AppPage(
+      title: 'Verse widget',
+      intro: 'A Bible verse on your Home Screen, in the colors you choose.',
+      children: [
+        steps('Add it', _add, 0),
+        steps('Change what it shows', _change, _add.length),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(
             'You can add more than one widget and give each its own topic. If '
             'your Home Screen icons are tinted, iPhone replaces the widget '
             'colors with your tint.',
             style: text.bodyMedium,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

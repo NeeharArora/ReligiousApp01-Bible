@@ -6,73 +6,28 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import 'card_theme.dart';
-
-/// Backgrounds drawn by the app, so there are no picture rights to clear.
-class WallpaperScreen extends StatelessWidget {
-  const WallpaperScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Wallpapers')),
-    body: GridView.count(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-      crossAxisCount: 2,
-      mainAxisSpacing: 16,
-      crossAxisSpacing: 16,
-      childAspectRatio: 9 / 17,
-      children: [
-        for (final theme in verseCardThemes)
-          for (final ornament in Ornament.values)
-            Semantics(
-              button: true,
-              label: '${theme.name}, ${_ornamentName(ornament)}',
-              child: GestureDetector(
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        WallpaperPreview(theme: theme, ornament: ornament),
-                  ),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
-                  child: CustomPaint(
-                    painter: WallpaperPainter(theme: theme, ornament: ornament),
-                  ),
-                ),
-              ),
-            ),
-      ],
-    ),
-  );
-}
-
-String _ornamentName(Ornament o) => switch (o) {
-  Ornament.window => 'church window',
-  Ornament.rays => 'light rays',
-};
+import 'modules.dart';
 
 class WallpaperPainter extends CustomPainter {
   const WallpaperPainter({
     required this.theme,
-    required this.ornament,
+    required this.motif,
     this.text,
     this.reference,
+    this.fontFamily,
   });
 
   final VerseCardTheme theme;
-  final Ornament ornament;
+  final Motif motif;
   final String? text;
   final String? reference;
+  final String? fontFamily;
 
   @override
   void paint(Canvas canvas, Size size) {
     final all = Offset.zero & size;
     canvas.drawRect(all, Paint()..shader = theme.gradient.createShader(all));
-    OrnamentPainter(
-      color: theme.accent,
-      ornament: ornament,
-      opacity: .3,
-    ).paint(canvas, size);
+    MotifPainter(color: theme.ink, motif: motif).paint(canvas, size);
     final words = text;
     if (words == null) return;
     // The clock covers the top of the Lock Screen and the buttons cover the
@@ -84,18 +39,20 @@ class WallpaperPainter extends CustomPainter {
       text: TextSpan(
         text: words,
         style: TextStyle(
-          fontFamily: 'EBGaramond',
-          fontSize: unit * (words.length > 150 ? 5.4 : 6.6),
-          height: 1.3,
+          fontFamily: fontFamily,
+          fontSize: unit * (words.length > 150 ? 5 : 6.2),
+          height: 1.25,
+          fontWeight: FontWeight.w700,
+          letterSpacing: unit * -.1,
           color: theme.ink,
         ),
         children: [
           TextSpan(
             text: '\n\n$reference',
             style: TextStyle(
-              fontSize: unit * 4.6,
+              fontSize: unit * 3.9,
               height: 1.1,
-              fontWeight: FontWeight.w600,
+              letterSpacing: 0,
               color: theme.accent,
             ),
           ),
@@ -114,7 +71,11 @@ class WallpaperPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(WallpaperPainter old) =>
-      old.theme != theme || old.ornament != ornament || old.text != text;
+      old.theme != theme ||
+      old.motif != motif ||
+      old.text != text ||
+      old.reference != reference ||
+      old.fontFamily != fontFamily;
 }
 
 /// Draws the wallpaper at the phone's full resolution.
@@ -132,20 +93,17 @@ Future<Uint8List> renderWallpaper(WallpaperPainter painter, Size pixels) async {
   return data!.buffer.asUint8List();
 }
 
-class WallpaperPreview extends StatefulWidget {
-  const WallpaperPreview({
-    super.key,
-    required this.theme,
-    required this.ornament,
-  });
-  final VerseCardTheme theme;
-  final Ornament ornament;
+/// Wallpapers are drawn by the app, so there are no picture rights to clear.
+class WallpaperScreen extends StatefulWidget {
+  const WallpaperScreen({super.key});
 
   @override
-  State<WallpaperPreview> createState() => _WallpaperPreviewState();
+  State<WallpaperScreen> createState() => _WallpaperScreenState();
 }
 
-class _WallpaperPreviewState extends State<WallpaperPreview> {
+class _WallpaperScreenState extends State<WallpaperScreen> {
+  VerseCardTheme? _theme;
+  Motif _motif = Motif.arches;
   bool _withVerse = true;
   bool _saving = false;
 
@@ -190,45 +148,68 @@ class _WallpaperPreviewState extends State<WallpaperPreview> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final verse = state.dailyVerse;
+    final theme = _theme ?? state.theme;
+    final screen = MediaQuery.sizeOf(context);
     final painter = WallpaperPainter(
-      theme: widget.theme,
-      ornament: widget.ornament,
+      theme: theme,
+      motif: _motif,
       text: _withVerse ? state.textOf(verse).text : null,
       reference: verse.reference,
+      fontFamily: Theme.of(context).textTheme.bodyLarge?.fontFamily,
     );
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.theme.name)),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: AspectRatio(
-                  aspectRatio: MediaQuery.sizeOf(context).aspectRatio,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(26),
-                    child: CustomPaint(painter: painter),
-                  ),
-                ),
-              ),
-            ),
-            SwitchListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 28),
-              title: const Text("Include today's verse"),
-              value: _withVerse,
-              onChanged: (v) => setState(() => _withVerse = v),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(28, 4, 28, 20),
-              child: FilledButton(
-                onPressed: _saving ? null : () => _save(painter),
-                child: Text(_saving ? 'Saving…' : 'Save to Photos'),
-              ),
-            ),
-          ],
-        ),
+    return AppPage(
+      title: 'Wallpapers',
+      footer: FilledButton(
+        onPressed: _saving ? null : () => _save(painter),
+        child: Text(_saving ? 'Saving…' : 'Save to Photos'),
       ),
+      children: [
+        Center(
+          child: SizedBox(
+            height: screen.height * .4,
+            child: AspectRatio(
+              aspectRatio: screen.aspectRatio,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: CustomPaint(painter: painter),
+              ),
+            ),
+          ),
+        ),
+        Tile(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Pills(
+                options: {for (final m in Motif.values) m: m.label},
+                chosen: _motif,
+                onChosen: (m) => setState(() => _motif = m),
+              ),
+              const SizedBox(height: 14),
+              ColorPicker(
+                chosen: theme.id,
+                onChosen: (id) => setState(() => _theme = verseCardTheme(id)),
+              ),
+            ],
+          ),
+        ),
+        Tile(
+          padding: EdgeInsets.zero,
+          child: SwitchListTile.adaptive(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 4,
+            ),
+            title: Text(
+              "Include today's verse",
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            value: _withVerse,
+            onChanged: (v) => setState(() => _withVerse = v),
+          ),
+        ),
+      ],
     );
   }
 }

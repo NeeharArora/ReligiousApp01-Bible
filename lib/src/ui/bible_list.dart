@@ -27,10 +27,12 @@ class BibleList extends StatelessWidget {
     final locked = !info.isBuiltIn && !installed && !state.access.isOpen;
     final megabytes = (info.downloadBytes ?? 0) / 1000000;
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       leading: Icon(
-        chosen ? Icons.radio_button_checked : Icons.radio_button_off,
-        color: chosen ? Theme.of(context).colorScheme.primary : null,
+        chosen ? Icons.check_circle_rounded : Icons.circle_outlined,
+        color: chosen
+            ? Theme.of(context).colorScheme.primary
+            : Theme.of(context).colorScheme.outline,
       ),
       title: Text(info.name),
       subtitle: Text(

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -6,10 +7,12 @@ import '../app_state.dart';
 import '../data/content.dart';
 import '../services/access.dart';
 import 'card_theme.dart';
+import 'modules.dart';
 import 'settings_screen.dart';
 import 'unlock_screen.dart';
 import 'verse_card.dart';
 import 'wallpaper_screen.dart';
+import 'widget_guide_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -69,9 +72,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return [first, ...deck.where((v) => v != first)];
   }
 
-  void _push(Widget screen) =>
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => screen));
+  void _push(Widget screen) => openScreen(context, screen);
 
   @override
   Widget build(BuildContext context) {
@@ -83,32 +84,45 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 12, 4),
+              padding: const EdgeInsets.fromLTRB(24, 12, 12, 8),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Text(
-                      open ? 'Verses' : "Today's verse",
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Wallpapers',
-                    icon: const Icon(Icons.wallpaper_outlined),
-                    onPressed: () => _push(
-                      open ? const WallpaperScreen() : const UnlockScreen(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          open ? 'Verses' : "Today's verse",
+                          style: Theme.of(context).textTheme.headlineMedium,
+                        ),
+                        if (state.access.level == AccessLevel.trial)
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(44, 44),
+                              foregroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                            onPressed: () => _push(const UnlockScreen()),
+                            child: Text(_daysLeft(state.access.trialDaysLeft)),
+                          ),
+                      ],
                     ),
                   ),
                   IconButton(
                     tooltip: 'Settings',
-                    icon: const Icon(Icons.settings_outlined),
+                    icon: const Icon(Icons.tune_rounded),
                     onPressed: () => _push(const SettingsScreen()),
                   ),
                 ],
               ),
             ),
             if (open)
-              _Topics(
+              Pills(
+                padding: const EdgeInsets.only(left: 24, right: 16),
+                options: const {allTopics: 'All', ...topics},
                 chosen: state.topic,
                 onChosen: (t) {
                   setState(() => _wanted = null);
@@ -121,7 +135,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 controller: _pages,
                 itemCount: open ? deck.length : 2,
                 itemBuilder: (context, i) => Padding(
-                  padding: const EdgeInsets.fromLTRB(7, 14, 7, 28),
+                  padding: const EdgeInsets.fromLTRB(6, 16, 6, 20),
                   child: i < deck.length
                       ? _card(state, deck[i])
                       : _LockedCard(
@@ -132,11 +146,30 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 ),
               ),
             ),
-            if (state.access.level == AccessLevel.trial)
-              TextButton(
-                onPressed: () => _push(const UnlockScreen()),
-                child: Text(_daysLeft(state.access.trialDaysLeft)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _Shortcut(
+                      icon: Icons.widgets_rounded,
+                      label: 'Widget',
+                      onTap: () => _push(const WidgetGuideScreen()),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _Shortcut(
+                      icon: Icons.wallpaper_rounded,
+                      label: 'Wallpapers',
+                      onTap: () => _push(
+                        open ? const WallpaperScreen() : const UnlockScreen(),
+                      ),
+                    ),
+                  ),
+                ],
               ),
+            ),
           ],
         ),
       ),
@@ -145,12 +178,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _card(AppState state, Verse verse) {
     final shown = state.textOf(verse);
+    final look = state.lookOf(verse);
     return VerseCard(
       key: ValueKey(verse.id),
       verse: verse,
       text: shown.text,
       source: shown.source,
-      theme: state.theme,
+      theme: look.theme,
+      motif: look.motif,
     );
   }
 
@@ -158,32 +193,38 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       days == 1 ? '1 day left in your trial' : '$days days left in your trial';
 }
 
-class _Topics extends StatelessWidget {
-  const _Topics({required this.chosen, required this.onChosen});
-  final String chosen;
-  final ValueChanged<String> onChosen;
+/// A small tile under the cards.
+class _Shortcut extends StatelessWidget {
+  const _Shortcut({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 52,
-    child: ListView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      children: [
-        for (final MapEntry(:key, :value) in {
-          allTopics: 'All',
-          ...topics,
-        }.entries)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: ChoiceChip(
-              label: Text(value),
-              showCheckmark: false,
-              selected: key == chosen,
-              onSelected: (_) => onChosen(key),
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: Tile(
+      onTap: onTap,
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 22),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
-      ],
+        ],
+      ),
     ),
   );
 }
@@ -201,49 +242,67 @@ class _LockedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ended = level == AccessLevel.ended;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: theme.gradient,
-        borderRadius: BorderRadius.circular(28),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(36),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.lock_outline, size: 40, color: theme.accent),
-            const SizedBox(height: 20),
-            Text(
-              ended
-                  ? 'Your trial has ended'
-                  : 'There are more cards to explore',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'EBGaramond',
-                fontSize: 28,
-                height: 1.2,
-                color: theme.ink,
-              ),
+    return LayoutBuilder(
+      builder: (context, box) => DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: theme.gradient,
+          borderRadius: BorderRadius.circular(30),
+        ),
+        child: SingleChildScrollView(
+          primary: false,
+          padding: const EdgeInsets.all(28),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: math.max(0, box.maxHeight - 56),
             ),
-            const SizedBox(height: 12),
-            Text(
-              'A new verse is free every day. All cards, topics, colors and '
-              'wallpapers open with ${ended ? 'one payment' : 'the free trial'}.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 16, height: 1.4, color: theme.ink),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.lock_rounded, size: 32, color: theme.accent),
+                    const SizedBox(height: 16),
+                    Text(
+                      ended
+                          ? 'Your trial has ended'
+                          : 'There are more cards to explore',
+                      style: TextStyle(
+                        fontSize: 34,
+                        height: 1.12,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.7,
+                        color: theme.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'A new verse is free every day. All cards, topics, '
+                      'colors and wallpapers open with '
+                      '${ended ? 'one payment' : 'the free trial'}.',
+                      style: TextStyle(
+                        fontSize: 17,
+                        height: 1.4,
+                        color: theme.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: theme.ink,
+                    foregroundColor: theme.bottom,
+                  ),
+                  onPressed: onTap,
+                  child: Text(
+                    ended ? 'Unlock everything' : 'See the free trial',
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 26),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: theme.accent,
-                foregroundColor: theme.bottom.computeLuminance() > .4
-                    ? const Color(0xFFFFFFFF)
-                    : theme.bottom,
-              ),
-              onPressed: onTap,
-              child: Text(ended ? 'Unlock everything' : 'See the free trial'),
-            ),
-          ],
+          ),
         ),
       ),
     );
