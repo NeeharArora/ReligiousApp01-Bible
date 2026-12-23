@@ -28,4 +28,5 @@ The [App Store launch kit](https://claude.ai/artifact/4TL1eKTfZ9BHVmo9j8uoA1) ha
 
 Study notes: Aquifer Open Study Notes © 2026 Mission Mutual, adapted from Tyndale Open Study Notes
 © 2023 Tyndale House Publishers, CC BY-SA 4.0. Our notes are based on Matthew Henry's Concise
-Commentary (public domain). Bible texts are from eBible.org.
+Commentary (public domain). The World English Bible is from eBible.org
+and the Berean Standard Bible from bereanbible.com/bsb.txt.
