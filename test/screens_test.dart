@@ -56,53 +56,6 @@ void main() {
   });
   setUp(() => now = DateTime(2026, 12, 25, 9));
 
-  testWidgets('first launch: a verse at once, the trial only when wanted', (
-    tester,
-  ) async {
-    final app = await open(tester);
-    expect(find.text("Today's verse"), findsOne);
-    expect(find.text('Everything is free for 7 days'), findsOne);
-    await shot(tester, '01_first_launch');
-    await tester.tap(find.byKey(ValueKey(app.state.dailyVerse.id)));
-    await tester.pumpAndSettle();
-    expect(find.text(app.state.dailyVerse.note), findsOne);
-
-    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1200);
-    await tester.pumpAndSettle();
-    await shot(tester, '01_offer_card');
-    await tester.tap(find.text('See how it works'));
-    await tester.pumpAndSettle();
-    await shot(tester, '01_trial');
-    // App Store rule 3.1.1: length, what locks and the price come first.
-    expect(find.text('Free for 7 days'), findsOne);
-    expect(find.textContaining('the whole app locks'), findsOne);
-    expect(find.textContaining('you pay Test price once'), findsOne);
-    expect(app.state.access.isOpen, isFalse);
-
-    await tester.tap(find.text('Start the 7-day Trial'));
-    await tester.pumpAndSettle();
-    expect(find.text('Verses'), findsOne);
-    expect(find.text('7 free days left'), findsOne);
-  });
-
-  testWidgets('the Bible can be chosen before the trial', (tester) async {
-    final app = await open(tester);
-    await tester.tap(find.byTooltip('Settings'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Berean Standard Bible'));
-    for (var i = 0; i < 50 && app.state.bible.id != 'bsb'; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
-      );
-      await tester.pump();
-    }
-    await tester.pumpAndSettle();
-    expect(app.state.bible.id, 'bsb');
-    await tester.tap(find.text('Stained glass'));
-    await tester.pumpAndSettle();
-    expect(find.text('Start the 7-day Trial'), findsOne);
-  });
-
   testWidgets('cards swipe both ways and turn over', (tester) async {
     final app = await open(tester, saved: trial);
     final deck = app.state.deck;
@@ -130,35 +83,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.state.deck, hasLength(30));
     expect(app.state.deck.every((v) => v.topic == 'peace'), isTrue);
-  });
-
-  testWidgets('after 7 days the app locks until it is bought', (tester) async {
-    final app = await open(tester, saved: trial);
-    await tester.tap(find.byTooltip('Settings'));
-    await tester.pumpAndSettle();
-    now = now.add(const Duration(days: 7));
-    app.state.access.refresh();
-    await tester.pumpAndSettle();
-    expect(find.text('Your 7 free days are over'), findsOne);
-    expect(find.text('Settings'), findsNothing);
-    expect(find.text('Verses'), findsNothing);
-    expect(find.byType(BackButton), findsNothing);
-    await shot(tester, '05_locked');
-
-    await tester.tap(find.text('Buy once for Test price'));
-    await tester.pumpAndSettle();
-    expect(find.text('Verses'), findsOne);
-    expect(find.textContaining('free days left'), findsNothing);
-  });
-
-  testWidgets('the app can be bought before the free days end', (tester) async {
-    await open(tester, saved: trial);
-    await tester.tap(find.text('7 free days left'));
-    await tester.pumpAndSettle();
-    await shot(tester, '02_buy');
-    await tester.tap(find.text('Buy once for Test price'));
-    await tester.pumpAndSettle();
-    expect(find.text('Everything is unlocked'), findsOne);
   });
 
   testWidgets('tapping the widget opens that verse', (tester) async {
@@ -261,14 +185,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('John 3'), findsOne);
     expect(find.textContaining('so loved the world').hitTestable(), findsOne);
-  });
-
-  testWidgets('reading and saving wait for the trial', (tester) async {
-    await open(tester);
-    expect(find.byTooltip('Save verse'), findsNothing);
-    await tester.tap(find.text('Bible'));
-    await tester.pumpAndSettle();
-    expect(find.text('Start the 7-day Trial'), findsOne);
   });
 
   testWidgets('settings, guide and wallpapers', (tester) async {
@@ -377,14 +293,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(WallpaperSteps), findsNothing);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the app locks on time while it stays open', (tester) async {
-    await open(tester, saved: trial);
-    now = now.add(const Duration(days: 7));
-    await tester.pump(const Duration(days: 7));
-    await tester.pumpAndSettle();
-    expect(find.text('Your 7 free days are over'), findsOne);
   });
 
   testWidgets('help shows the address and both pages', (tester) async {

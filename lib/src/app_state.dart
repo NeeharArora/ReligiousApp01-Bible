@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -46,10 +47,16 @@ class AppState extends ChangeNotifier {
     return isColorChoice(id) ? id! : cardPalettes.first.id;
   }
 
-  /// The color and shape of a verse's card.
-  ({VerseCardTheme theme, Motif motif}) lookOf(Verse v) {
-    final inTopic = _pool.indexOf(v);
-    final position = inTopic < 0 ? verses.indexOf(v) : inTopic;
+  /// The color and shape of a verse, in turn within the list it is shown in.
+  ({VerseCardTheme theme, Motif motif}) lookOf(
+    Verse v, {
+    String topic = allTopics,
+  }) {
+    final position = topic != allTopics
+        ? _inTopic(topic).indexOf(v)
+        : access.isOpen
+        ? verses.indexOf(v)
+        : v.freeRank;
     return (
       theme: themeAt(color, position),
       motif: Motif.values[position % Motif.values.length],
@@ -64,18 +71,49 @@ class AppState extends ChangeNotifier {
     return bibles.isInstalled(info) ? info : bibleInfo(defaultBibleId);
   }
 
-  Verse get dailyVerse => verses[dailyIndex(_clock(), verses.length)];
+  /// How many verses are free today: ten on the first day, then one more
+  /// every day. They stay free, also after the trial.
+  int get freeCount => min(verses.length, freeAtStart + _daysSinceFirstOpen);
 
-  /// The verses of the chosen topic, or all of them.
-  List<Verse> get _pool => topic == allTopics || !access.isOpen
+  int get _daysSinceFirstOpen {
+    final first = _prefs.getInt('first_day');
+    return first == null ? 0 : max(0, dayNumber(_clock()) - first);
+  }
+
+  /// Whether a verse may be read now, with its explanation.
+  bool canOpen(Verse v) => access.isOpen || v.freeRank < freeCount;
+
+  /// Whether a chapter may be read now. The chapter around each free verse is
+  /// free too.
+  bool canReadChapter(String book, int chapter) =>
+      access.isOpen ||
+      verses.any((v) => v.book == book && v.chapter == chapter && canOpen(v));
+
+  /// Today's verse, the same as in the widget. Before everything is open, it
+  /// is the verse that became free last.
+  Verse get dailyVerse {
+    if (access.isOpen) return verses[dailyIndex(_clock(), verses.length)];
+    final rank = freeCount == freeAtStart ? 0 : freeCount - 1;
+    return verses.firstWhere((v) => v.freeRank == rank);
+  }
+
+  List<Verse> _inTopic(String topic) => topic == allTopics
       ? verses
       : verses.where((v) => v.topic == topic).toList();
 
-  /// The cards to swipe through: today's verse first, then the rest.
-  List<Verse> get deck {
+  /// The verses to swipe through in a topic, or in all of them: today's verse
+  /// first, then the rest. Holds only free verses until everything is open.
+  List<Verse> feed(String topic) {
     final daily = dailyVerse;
-    if (!access.isOpen) return [daily];
-    final pool = _pool;
+    if (!access.isOpen) {
+      final free = _inTopic(topic).where(canOpen).toList()
+        ..sort((a, b) => a.freeRank - b.freeRank);
+      return [
+        if (free.contains(daily)) daily,
+        ...free.where((v) => v != daily),
+      ];
+    }
+    final pool = _inTopic(topic);
     final start = pool.indexOf(daily);
     if (start < 0) return pool;
     return [...pool.skip(start), ...pool.take(start)];
@@ -152,7 +190,12 @@ class AppState extends ChangeNotifier {
   Future<void> setReadingPlace(String book, int chapter) =>
       _prefs.setString('reading', '$book-$chapter');
 
-  Future<void> start() => setBible(bible);
+  Future<void> start() async {
+    if (!_prefs.containsKey('first_day')) {
+      await _prefs.setInt('first_day', dayNumber(_clock()));
+    }
+    await setBible(bible);
+  }
 
   Future<void> _set(String key, String value) async {
     await _prefs.setString(key, value);

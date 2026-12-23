@@ -52,6 +52,12 @@ for r in g:
     if r['tyndale'] and r['span']<=15 and not pointer(r['tyndale'][1]): e['study']={'title':r['tyndale'][0].replace('Psalms ','Psalm '),'text':r['tyndale'][1]}
     out.append(e); wid.append(dict(id=i,ref=r['ref'],topic=r['topic'],web=card_text(r['text']['web']),bsb=card_text(r['text']['bsb'])))
 assert all(w['web'] and w['bsb'] for w in wid)
+# The order in which verses open for free: these ten at once (one per topic), then one a day, with the topics in turn.
+START=['JHN-14-27', 'PSA-23-1', 'JER-29-11', 'JOS-1-9', 'JHN-3-16', 'MAT-11-28', 'HEB-11-1', 'JAS-1-5', 'EPH-4-32', 'PSA-118-24']
+topic_of={e['id']:e['topic'] for e in out}; assert len({topic_of[i] for i in START})==10
+order=START+[i for row in zip(*[[e['id'] for e in out if e['topic']==topic_of[s] and e['id'] not in START] for s in START]) for i in row]
+rank={i:n for n,i in enumerate(order)}; assert len(rank)==len(out)
+for e in out+wid: e['free']=rank[e['id']]
 json.dump(out,open(R+'/assets/verses.json','w'),ensure_ascii=False,indent=1)
 json.dump(wid,open(R+'/ios/VerseWidget/verses.json','w'),ensure_ascii=False,indent=1)
 print(len(out),'with study note',sum('study' in e for e in out),'longest',max((len(w['bsb']),w['ref']) for w in wid),max((len(e['study']['text']),e['ref']) for e in out if 'study' in e))

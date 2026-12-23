@@ -206,6 +206,21 @@ class _UnlockScreenState extends State<UnlockScreen> {
   }
 }
 
+/// The offer as a full-screen page, shown after the last free verse. [topic] is
+/// the id of the topic it ends, or null after all free verses.
+class OfferPage extends StatelessWidget {
+  const OfferPage({super.key, this.topic});
+  final String? topic;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: FilledButton(
+      onPressed: () => openScreen(context, const UnlockScreen()),
+      child: const Text('Start the 7-day Trial'),
+    ),
+  );
+}
+
 class _Point extends StatelessWidget {
   const _Point(this.icon, this.label);
   final IconData icon;

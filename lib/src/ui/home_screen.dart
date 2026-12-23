@@ -59,7 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   List<Verse> _deck(AppState state) {
-    final deck = state.deck;
+    final deck = state.feed(state.topic);
     if (_wanted == null || !state.access.isOpen) return deck;
     final first = state.verses.firstWhere((v) => v.id == _wanted);
     return [first, ...deck.where((v) => v != first)];

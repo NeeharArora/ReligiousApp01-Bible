@@ -1,0 +1,102 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Daily Bible 4u preview</title>
+<meta name="claude:search" content="A swipeable phone preview of the redesigned Daily Bible 4u app. A person swipes up and down through full-screen Bible verses with a short explanation, swipes sideways between topics, saves verses and opens the menu. It works like a short-news reader, with colored panels on top and text below.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141416);--ink:light-dark(#1d1d1f,#f5f5f7);--soft:light-dark(#5f5f66,#a9a9b1);--fill:light-dark(#f1f1f4,#242428);--out:light-dark(#dcdce2,#050506)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--out);color:var(--ink);font:16px/1.5 -apple-system,"SF Pro Text",Inter,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:start}
+button:focus-visible{outline:3px solid #4b8dff;outline-offset:2px}
+svg{display:block}
+#phone{position:relative;height:100dvh;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+#tabs{flex:none;display:flex;background:#141416;color:#b5b5bd;overflow-x:auto;scrollbar-width:none;padding:env(safe-area-inset-top) 6px 0}
+#tabs button{flex:none;min-height:46px;padding:0 13px;font-weight:600;font-size:15px;border-bottom:3px solid transparent}
+#tabs button[aria-selected=true]{color:#fff;border-color:#f4d680}
+#cols{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:none}
+.col{flex:none;width:100%;height:100%;overflow-y:auto;scroll-snap-type:y mandatory;scroll-snap-align:start;scroll-snap-stop:always;scrollbar-width:none;overscroll-behavior-y:none}
+#tabs::-webkit-scrollbar,#cols::-webkit-scrollbar,.col::-webkit-scrollbar{display:none}
+.page{height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;background:var(--bg);position:relative;overflow:hidden}
+.art{position:relative;flex:0 0 44%;display:flex;align-items:center;padding:18px 24px 40px;overflow:hidden}
+.art svg.m{position:absolute;inset:0;width:100%;height:100%}
+.art p{position:relative;margin:0;font-weight:700;letter-spacing:-.015em;line-height:1.2;text-wrap:pretty}
+.seam{position:absolute;bottom:-1px;height:34px;background:var(--bg);color:var(--ink);display:flex;align-items:center;font-size:13px;font-weight:600}
+.seam.l{left:0;border-radius:0 14px 0 0;padding:0 14px 0 22px;color:var(--soft)}
+.seam.r{right:0;border-radius:14px 0 0 0;padding:0 8px 0 6px}
+.seam button{width:44px;height:44px;display:grid;place-items:center}
+.text{flex:1;padding:8px 22px 0;overflow:hidden}
+.text h2{margin:0 0 5px;font-size:21px;line-height:1.25;letter-spacing:-.01em}
+.text p{margin:0;font-size:clamp(14.5px,2.02vh,17px);line-height:1.5}
+.text small{display:block;margin-top:9px;color:var(--soft);font-size:13px}
+.foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:58px;padding:9px 22px calc(9px + env(safe-area-inset-bottom));font-size:15px;font-weight:600;line-height:1.25;width:100%}
+.foot span{font-weight:400;font-size:13px;display:block}
+.hint{position:absolute;left:0;right:0;bottom:74px;text-align:center;font-size:13px;font-weight:600;color:var(--soft);pointer-events:none}
+.end{padding:0 24px;justify-content:center;color:#fff;background:linear-gradient(#553486,#3a2168)}
+.end h2{font-size:32px;line-height:1.1;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+.end p{margin:0 0 14px;font-size:16.5px;color:#ebe4f5}
+.big{display:block;width:100%;min-height:52px;border-radius:26px;background:#fff;color:#1d1d1f;text-align:center;font-weight:700;margin:8px 0}
+.big.q{background:#ffffff26;color:#fff}
+.end .lnk{display:block;margin:4px auto 0;min-height:44px;text-align:center;font-weight:600;font-size:15px}
+.menu{padding:20px 18px 40px;scroll-snap-type:none}
+.menu h1{font-size:32px;letter-spacing:-.02em;margin:2px 4px 16px;line-height:1.1}
+.menu h3{margin:24px 4px 10px;font-size:18px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tiles button{background:var(--fill);border-radius:18px;padding:14px 6px 12px;text-align:center;font-weight:600;font-size:14px;display:grid;justify-items:center;gap:8px}
+.tops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tops button{border-radius:16px;min-height:62px;padding:0 16px;font-weight:700;font-size:16.5px}
+.row{display:block;width:100%;background:var(--fill);border-radius:16px;padding:12px 16px;margin-bottom:8px;font-size:15px}.row b{display:block}
+.none{color:var(--soft);margin:0 4px}
+#sheet{position:absolute;inset:auto 0 0;height:88%;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:0 -8px 40px #0006;transform:translateY(105%);visibility:hidden;transition:transform .28s,visibility .28s;display:flex;flex-direction:column}
+#sheet.on{transform:none;visibility:visible}
+#sheet header{display:flex;justify-content:space-between;align-items:center;padding:8px 10px 0 22px}#sheet header b{font-size:21px}
+#sheet header button{min-height:44px;padding:0 14px;font-weight:600}
+#body{overflow-y:auto;padding:4px 22px 40px;font-size:18px}#body p{margin:0 0 10px}#body sup{color:var(--soft);font-weight:700;font-size:12px;margin-inline-end:5px}
+#body mark{background:#f4d680;color:#2b1d04;border-radius:4px;padding:1px 3px}
+#toast{position:absolute;left:24px;right:24px;bottom:84px;background:#1d1d1f;color:#fff;border-radius:14px;padding:12px 16px;text-align:center;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
+@media(max-height:690px){.art{flex-basis:38%;padding-bottom:36px}.hint{display:none}}
+@media(min-width:620px){body{display:grid;place-items:center}#phone{width:390px;height:min(844px,calc(100dvh - 32px));border-radius:44px;box-shadow:0 0 0 10px #0b0b0d,0 24px 70px #0007}#tabs{padding-top:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main id="phone"><nav id="tabs" role="tablist" aria-label="Topics"></nav><div id="cols"></div>
+<section id="sheet" aria-label="Details"><header><b id="head"></b><button id="close">Done</button></header><div id="body"></div></section>
+<div id="toast" role="status"></div></main>
+<script>{
+const D=/*DATA*/;
+const T={peace:'Peace',hope:'Hope',strength:'Strength',love:'Love',faith:'Faith',comfort:'Comfort',wisdom:'Wisdom',forgiveness:'Forgiveness',praise:'Praise',guidance:'Guidance'};
+const C=[['#553486','#3a2168','#fff'],['#f4d680','#e2b44f','#2b1d04'],['#2a5298','#17356e','#fff'],['#fff','#f3ead8','#1d1d1f'],['#a3283b','#741526','#fff'],['#d3e6f7','#adceea','#10263d'],['#235c43','#174434','#fff'],['#f6dada','#e8babc','#3a1418'],['#262833','#0d0e14','#fff'],['#ece0cb','#d9c6a6','#2e2212']];
+const $=i=>document.getElementById(i),ic=p=>`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const mark='<path d="M6 3.5h12v17l-6-4.5-6 4.5z"/>',share='<path d="M12 15V3.5M8 7l4-3.5L16 7M6 11H5v9.5h14V11h-1"/>',book='<path d="M12 6c-2-1.6-5-2-8.500-2v14.500c3.500 0 6.500.4 8.500 2 2-1.600 5-2 8.500-2V4c-3.500 0-6.500.4-8.500 2zM12 6v14.500"/>',grid='<rect x="4" y="4" width="7" height="7" rx="1.500"/><rect x="13" y="4" width="7" height="7" rx="1.500"/><rect x="4" y="13" width="16" height="7" rx="1.500"/>',pic='<rect x="5" y="3" width="14" height="18" rx="2.500"/><path d="M5 17l4.500-4.500L13 16l2-2 4 4"/>',pal='<circle cx="12" cy="12" r="8.500"/><path d="M12 3.500v17M3.500 12h17"/>',gear='<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>';
+let full=false,saved=new Set(['Psalm 23:1']),now=1;
+const motif=(k,c)=>{const g=k%3==0?[150,108,66].map(r=>`<path d="M${200-r} 400V${330-r*.6}a${r} ${r} 0 0 1 ${2*r} 0V400z"/>`).join(''):k%3==1?[190,135,80].map(r=>`<circle cx="330" cy="60" r="${r}"/>`).join(''):'<path d="M286 60h34v84h72v34h-72v190h-34V178h-72v-34h72z"/>';return`<svg class="m" viewBox="0 0 400 360" preserveAspectRatio="xMidYMid slice" fill="${c}" fill-opacity=".075" aria-hidden="true">${g}</svg>`};
+const page=(d,first)=>{const k=D.indexOf(d),c=C[k%10],n=d.t.length,s=n<70?30:n<115?26:n<165?22.5:19.5;
+return`<article class="page"><div class="art" style="background:linear-gradient(${c[0]},${c[1]});color:${c[2]}">${motif(k,c[2])}<p style="font-size:${s}px">${d.t}</p><div class="seam l">${T[d.c]}</div><div class="seam r"><button data-save="${d.r}" aria-label="Save ${d.r}" aria-pressed="${saved.has(d.r)}">${ic(mark)}</button><button data-toast="In the app, this opens the iPhone share sheet." aria-label="Share ${d.r}">${ic(share)}</button></div></div>
+<div class="text"><h2>${d.r}</h2><p>${d.n}</p><small>World English Bible</small></div>${first?'<div class="hint">Swipe up for the next verse</div>':''}
+<button class="foot" data-read="${k}" style="background:linear-gradient(90deg,${c[0]},${c[1]});color:${c[2]}"><div><span>Tap to read more</span>${d.r.replace(/:.*/,'')} in the Bible</div>${ic('<path d="M9 5l7 7-7 7"/>')}</button></article>`};
+const end=t=>`<article class="page end"><h2>${t?`More on ${T[t].toLowerCase()} is in the full app`:'You’ve read your 10 free verses'}</h2><p>A new free verse opens tomorrow, and another every day after that.</p><p>The full app has all 300 verses with explanations, both complete Bibles, every topic, the widget options and the wallpapers.</p><button class="big" data-buy>Start the 7-day Trial</button><button class="big q" data-toast="In the app, this opens Apple’s payment sheet.">Buy once for $9.99</button><button class="lnk" data-toast="In the app, this restores an earlier purchase.">Restore purchase</button></article>`;
+const done='<article class="page end"><h2>That’s the end of this preview</h2><p>The app continues through all 300 verses, then starts again in a new order.</p></article>';
+const menu=()=>`<h1>Daily Bible 4u</h1><div class="tiles">${[['Bible',book,'The two complete Bibles, by book and chapter.'],['Widget',grid,'Steps to add the Home Screen widget, and its options.'],['Wallpapers',pic,'Make a wallpaper from a verse and save it to Photos.'],['Colors',pal,'The four color sets, or one color for every verse.'],['Settings',gear,'Bible version, text size, purchase, privacy and help.']].map(([n,p,x])=>`<button data-info="${n}|${x}">${ic(p)}${n}</button>`).join('')}</div><h3>Saved verses</h3>${[...saved].map(r=>{const d=D.find(x=>x.r==r);return`<button class="row" data-read="${D.indexOf(d)}"><b>${r}</b>${d.t}</button>`}).join('')||'<p class="none">Tap the bookmark on a verse to keep it here.</p>'}<h3>Topics</h3><div class="tops">${Object.keys(T).map((t,i)=>`<button data-tab="${i+2}" style="background:linear-gradient(${C[i][0]},${C[i][1]});color:${C[i][2]}">${T[t]}</button>`).join('')}</div>`;
+const names=['Menu','For you',...Object.values(T)],keys=[null,'',...Object.keys(T)];
+const draw=()=>{const L=full?D:D.slice(0,10);
+$('tabs').innerHTML=names.map((n,i)=>`<button role="tab" data-tab="${i}" aria-selected="${i==now}">${n}</button>`).join('');
+$('cols').innerHTML=keys.map((t,i)=>`<section class="col${i?'':' menu'}" tabindex="0" aria-label="${names[i]}">${i?L.filter(d=>!t||d.c==t).map((d,j)=>page(d,i==1&&!j)).join('')+(full?done:end(t)):menu()}</section>`).join('');marks();fit();go(now,true)};
+const fit=()=>document.querySelectorAll('.art p,.text p').forEach(p=>{const box=p.parentElement;let z=parseFloat(p.style.fontSize=p.dataset.z||(p.dataset.z=getComputedStyle(p).fontSize));const over=()=>box.className=='art'?p.offsetHeight>box.clientHeight-50:box.scrollHeight>box.clientHeight;while(over()&&z>12.5)p.style.fontSize=(z-=.5)+'px'});
+const marks=()=>document.querySelectorAll('[data-save]').forEach(b=>{const on=saved.has(b.dataset.save);b.setAttribute('aria-pressed',on);b.firstElementChild.setAttribute('fill',on?'currentColor':'none')});
+const sel=i=>{now=i;[...$('tabs').children].forEach((b,j)=>b.setAttribute('aria-selected',j==i));const b=$('tabs').children[i];$('tabs').scrollTo({left:b.offsetLeft-$('tabs').clientWidth/2+b.clientWidth/2,behavior:'smooth'})};
+const go=(i,jump)=>{$('cols').scrollTo({left:i*$('cols').clientWidth,behavior:jump?'instant':'smooth'});sel(i)};
+let tt;const toast=x=>{$('toast').textContent=x;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2600)};
+const sheet=(h,b)=>{$('head').textContent=h;$('body').innerHTML=b;$('body').scrollTop=0;$('sheet').classList.add('on')};
+let st;$('cols').addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(()=>{const i=Math.round($('cols').scrollLeft/$('cols').clientWidth);if(i!=now)sel(i)},90)});
+$('phone').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset;
+if(b.id=='close')$('sheet').classList.remove('on');
+if(s.tab)go(+s.tab);
+if(s.toast)toast(s.toast);
+if(s.save){saved.has(s.save)?saved.delete(s.save):saved.add(s.save);marks();$('cols').children[0].innerHTML=menu();toast(saved.has(s.save)?'Saved. Find it in the menu.':'Removed from your saved verses.')}
+if(s.read){const d=D[s.read],[v,a,x]=d.b;sheet(d.r.replace(/:.*/,''),x.map((t,i)=>`<p>${a+i==v?'<mark>':''}<sup>${a+i}</sup>${t}${a+i==v?'</mark>':''}</p>`).join('')+'<p class="none">The app shows the whole chapter here.</p>')}
+if(s.info){const[h,x]=s.info.split('|');sheet(h,`<p>${x}</p><p class="none">This screen stays as it is in the version you tested.</p>`)}
+if('buy'in s){full=true;draw();toast('Trial started in this preview. Everything is open.')}});
+addEventListener('keydown',e=>{const c=$('cols').children[now],h=c.clientHeight;if(e.key=='Escape')$('sheet').classList.remove('on');
+if(now&&(e.key=='ArrowDown'||e.key=='ArrowUp')){e.preventDefault();c.scrollBy({top:e.key=='ArrowDown'?h:-h,behavior:'smooth'})}
+if(e.key=='ArrowRight'&&now<names.length-1)go(now+1);if(e.key=='ArrowLeft'&&now)go(now-1)});
+addEventListener('resize',()=>{fit();go(now,true)});draw();
+}</script></body></html>

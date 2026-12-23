@@ -32,6 +32,7 @@ class Verse {
     required this.reference,
     required this.topic,
     required this.note,
+    required this.freeRank,
     this.study,
   });
 
@@ -45,6 +46,7 @@ class Verse {
       reference: json['ref'] as String,
       topic: json['topic'] as String,
       note: json['note'] as String,
+      freeRank: json['free'] as int,
       study: study == null
           ? null
           : StudyNote(study['title'] as String, study['text'] as String),
@@ -61,6 +63,10 @@ class Verse {
   /// Our own plain-English note, based on Matthew Henry's Concise Commentary.
   final String note;
 
+  /// The place in the order in which verses open for free: the first ten at
+  /// once, then one more every day. The widget's `verses.json` has the same.
+  final int freeRank;
+
   /// The Tyndale-based study note, shown unedited. Not every verse has one.
   final StudyNote? study;
 }
@@ -70,18 +76,21 @@ Future<List<Verse>> loadVerses(AssetBundle bundle) async {
   return [for (final v in raw) Verse.fromJson(v as Map<String, dynamic>)];
 }
 
-/// Position of the free daily verse in a list of [length] verses.
+/// How many verses are free from the start.
+const freeAtStart = 10;
+
+/// Position of the daily verse in a list of [length] verses.
 ///
 /// `VerseWidget.swift` uses the same rule, so the widget and the app always
 /// show the same verse on the same day. Change both together.
-int dailyIndex(DateTime now, int length) {
-  final days = DateTime.utc(
-    now.year,
-    now.month,
-    now.day,
-  ).difference(DateTime.utc(1970)).inDays;
-  return (days * 37) % length;
-}
+int dailyIndex(DateTime now, int length) => (dayNumber(now) * 37) % length;
+
+/// Days since 1970 on the person's own calendar.
+int dayNumber(DateTime now) => DateTime.utc(
+  now.year,
+  now.month,
+  now.day,
+).difference(DateTime.utc(1970)).inDays;
 
 final _direction = RegExp(
   r'\s*For the (?:music director|choirmaster|Chief Musician)\b[^“”]*$',
