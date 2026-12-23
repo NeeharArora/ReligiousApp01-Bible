@@ -82,7 +82,7 @@ jobs:
             -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/app.xcarchive" CODE_SIGNING_ALLOWED=NO
           app="$RUNNER_TEMP/app.xcarchive/Products/Applications/Runner.app"
           for code in "$app"/Frameworks/*; do codesign --force --sign - "$code"; done
-          codesign --force --sign - --entitlements ios/VerseWidget/VerseWidget.entitlements "$app/PlugIns/VerseWidget.appex"
+          codesign --force --sign - --entitlements ios/VerseWidget/VerseWidget.entitlements "$app/PlugIns/VerseWidgetExtension.appex"
           codesign --force --sign - --entitlements ios/Runner/Runner.entitlements "$app"
       - name: Sign for the App Store
         env:
@@ -110,7 +110,7 @@ jobs:
           mkdir "$RUNNER_TEMP/signed" && ditto -xk "$RUNNER_TEMP"/export/*.ipa "$RUNNER_TEMP/signed"
           app="$RUNNER_TEMP/signed/Payload/Runner.app"
           codesign --verify --deep --strict "$app"
-          for part in "$app" "$app/PlugIns/VerseWidget.appex"; do
+          for part in "$app" "$app/PlugIns/VerseWidgetExtension.appex"; do
             codesign -d --entitlements - --xml "$part" 2>/dev/null | grep -q "group.$BUNDLE_ID" || { echo "::error::$(basename "$part") lost its shared group."; exit 1; }
           done
       - name: Upload
