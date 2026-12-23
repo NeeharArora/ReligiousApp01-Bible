@@ -86,6 +86,13 @@ def show_status(app, pass_):
     for build in ask(f'builds?filter[app]={app}&sort=-uploadedDate&limit=5', pass_):
         a = build['attributes']
         print('BUILD', a['version'], a['processingState'], 'expired' if a['expired'] else 'usable', a['uploadedDate'])
+    for upload in ask(f'apps/{app}/buildUploads', pass_):
+        a = upload['attributes']
+        state = a.get('state') or {}
+        print('UPLOAD', a.get('cfBundleVersion'), state.get('state'), a.get('uploadedDate'))
+        for kind in ('errors', 'warnings'):
+            for note in state.get(kind) or []:
+                print('UPLOAD', kind, note.get('code'), note.get('description'))
     for item in ask(f'apps/{app}/inAppPurchasesV2', pass_):
         a = item['attributes']
         print('PURCHASE', a['productId'], a['inAppPurchaseType'], a['state'])
