@@ -1,0 +1,20 @@
+name: Show App Store Connect status
+
+# Lists the uploaded builds, in-app purchases and test groups. Changes nothing.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          BUNDLE_ID: com.dailybible4u.app
+        run: python3 tool/check_apple_key.py "$RUNNER_TEMP/key.p8" --status

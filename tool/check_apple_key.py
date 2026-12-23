@@ -1,7 +1,7 @@
 """Check the App Store Connect key before a Mac is used, and save it in the form Xcode reads.
 
 Usage: check_apple_key.py OUT.p8, with ASC_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID and BUNDLE_ID
-in the environment. Repairs a key that was pasted without its first and last line, or with
+in the environment. With --status it also shows what Apple has received. Repairs a key that was pasted without its first and last line, or with
 its line breaks lost. Never prints any part of the key.
 """
 import base64
@@ -67,25 +67,45 @@ def token(path, key_id, issuer):
     return (text + b'.' + b64url(raw_signature(done.stdout))).decode()
 
 
+def ask(path, pass_):
+    """What App Store Connect answers to a question that changes nothing."""
+    request = urllib.request.Request(
+        f'https://api.appstoreconnect.apple.com/v1/{path}',
+        headers={'Authorization': f'Bearer {pass_}'},
+    )
+    try:
+        return json.load(urllib.request.urlopen(request, timeout=30))['data']
+    except urllib.error.HTTPError as error:
+        if error.code == 401:
+            stop('Apple refused the key: ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 do not belong together.')
+        stop(f'Apple answered with error {error.code}: {error.read().decode()[:500]}')
+
+
+def show_status(app, pass_):
+    """What Apple has: uploaded builds, purchases and test groups."""
+    for build in ask(f'builds?filter[app]={app}&sort=-uploadedDate&limit=5', pass_):
+        a = build['attributes']
+        print('BUILD', a['version'], a['processingState'], 'expired' if a['expired'] else 'usable', a['uploadedDate'])
+    for item in ask(f'apps/{app}/inAppPurchasesV2', pass_):
+        a = item['attributes']
+        print('PURCHASE', a['productId'], a['inAppPurchaseType'], a['state'])
+    for group in ask(f'apps/{app}/betaGroups', pass_):
+        a = group['attributes']
+        print('TEST GROUP', a['name'], 'internal' if a['isInternalGroup'] else 'external')
+
+
 def main():
     out = sys.argv[1]
     key_id, issuer = os.environ['ASC_KEY_ID'].strip(), os.environ['ASC_ISSUER_ID'].strip()
     with open(os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as file:
         file.write(clean_key(os.environ['ASC_KEY_P8']))
     bundle = os.environ['BUNDLE_ID']
-    request = urllib.request.Request(
-        f'https://api.appstoreconnect.apple.com/v1/apps?filter[bundleId]={bundle}',
-        headers={'Authorization': 'Bearer ' + token(out, key_id, issuer)},
-    )
-    try:
-        apps = json.load(urllib.request.urlopen(request, timeout=30))['data']
-    except urllib.error.HTTPError as error:
-        if error.code == 401:
-            stop('Apple refused the key: ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 do not belong together.')
-        stop(f'Apple answered with error {error.code}: {error.read().decode()[:500]}')
+    apps = ask(f'apps?filter[bundleId]={bundle}', token(out, key_id, issuer))
     if not any(app['attributes']['bundleId'] == bundle for app in apps):
         stop(f'The key works, but App Store Connect has no app with the id {bundle}.')
     print('The key works, and Apple knows the app.')
+    if '--status' in sys.argv:
+        show_status(apps[0]['id'], token(out, key_id, issuer))
 
 
 if __name__ == '__main__':
