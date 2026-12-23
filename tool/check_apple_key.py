@@ -93,11 +93,18 @@ def show_purchase(item, pass_):
     picture = ask(f'inAppPurchases/{item}/appStoreReviewScreenshot', pass_, root + '/v2', missing=None)
     print('  review picture:', picture and picture['attributes'].get('assetDeliveryState'))
     places = ask(f'inAppPurchases/{item}/inAppPurchaseAvailability', pass_, root + '/v2', missing=None)
-    print('  availability:', places and places['attributes'])
+    if places:
+        countries = ask(f"inAppPurchaseAvailabilities/{places['id']}/availableTerritories?limit=200", pass_)
+        codes = [c['id'] for c in countries]
+        print('  countries:', len(codes), 'with Canada' if 'CAN' in codes else 'without Canada', 'with China' if 'CHN' in codes else 'without China')
+    else:
+        print('  countries: none')
 
 
 def show_status(app, pass_):
     """What Apple has: uploaded builds, purchases and test groups."""
+    for part in ask(f"bundleIds?filter[identifier]={os.environ['BUNDLE_ID']}&include=bundleIdCapabilities", pass_, part='included') or []:
+        print('  may use:', part['attributes']['capabilityType'])
     for build in ask(f'builds?filter[app]={app}&sort=-uploadedDate&limit=5', pass_):
         a = build['attributes']
         print('BUILD', a['version'], a['processingState'], 'expired' if a['expired'] else 'usable', a['uploadedDate'])
