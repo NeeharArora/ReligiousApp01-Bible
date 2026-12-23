@@ -67,18 +67,33 @@ def token(path, key_id, issuer):
     return (text + b'.' + b64url(raw_signature(done.stdout))).decode()
 
 
-def ask(path, pass_):
+def ask(path, pass_, root='https://api.appstoreconnect.apple.com/v1', part='data', **if_missing):
     """What App Store Connect answers to a question that changes nothing."""
     request = urllib.request.Request(
-        f'https://api.appstoreconnect.apple.com/v1/{path}',
+        f'{root}/{path}',
         headers={'Authorization': f'Bearer {pass_}'},
     )
     try:
-        return json.load(urllib.request.urlopen(request, timeout=30))['data']
+        return json.load(urllib.request.urlopen(request, timeout=30)).get(part)
     except urllib.error.HTTPError as error:
+        if error.code == 404 and 'missing' in if_missing:
+            return if_missing['missing']
         if error.code == 401:
             stop('Apple refused the key: ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 do not belong together.')
         stop(f'Apple answered with error {error.code}: {error.read().decode()[:500]}')
+
+
+def show_purchase(item, pass_):
+    """The parts of an in-app purchase that Apple needs before it can be sold."""
+    root = 'https://api.appstoreconnect.apple.com'
+    texts = ask(f'inAppPurchases/{item}/inAppPurchaseLocalizations', pass_, root + '/v2')
+    print('  texts:', [(t['attributes']['locale'], t['attributes']['name'], t['attributes']['description'], t['attributes'].get('state')) for t in texts])
+    prices = ask(f'inAppPurchasePriceSchedules/{item}/manualPrices?include=inAppPurchasePricePoint,territory', pass_, missing='none', part='included')
+    print('  prices:', prices if prices == 'none' else [p['attributes'].get('customerPrice') or p['id'] for p in prices])
+    picture = ask(f'inAppPurchases/{item}/appStoreReviewScreenshot', pass_, root + '/v2', missing=None)
+    print('  review picture:', picture and picture['attributes'].get('assetDeliveryState'))
+    places = ask(f'inAppPurchases/{item}/inAppPurchaseAvailability', pass_, root + '/v2', missing=None)
+    print('  availability:', places and places['attributes'])
 
 
 def show_status(app, pass_):
@@ -96,6 +111,7 @@ def show_status(app, pass_):
     for item in ask(f'apps/{app}/inAppPurchasesV2', pass_):
         a = item['attributes']
         print('PURCHASE', a['productId'], a['inAppPurchaseType'], a['state'])
+        show_purchase(item['id'], pass_)
     for group in ask(f'apps/{app}/betaGroups', pass_):
         a = group['attributes']
         print('TEST GROUP', a['name'], 'internal' if a['isInternalGroup'] else 'external')
