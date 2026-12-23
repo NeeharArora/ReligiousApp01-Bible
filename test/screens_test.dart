@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:verse_app/src/app.dart';
+import 'package:verse_app/src/data/bible.dart';
 import 'package:verse_app/src/ui/card_theme.dart';
 import 'package:verse_app/src/ui/help_screen.dart';
 import 'package:verse_app/src/ui/modules.dart';
@@ -201,6 +202,27 @@ void main() {
     expect(find.text('Psalm 3'), findsOne);
     expect(find.textContaining('when he fled from Absalom'), findsOne);
     expect(app.state.readingPlace, (book: 'PSA', chapter: 3));
+  });
+
+  testWidgets('poetry is set in lines', (tester) async {
+    final app = await open(tester, saved: {...trial, 'reading': 'PSA-24'});
+    await tester.runAsync(() => app.state.setBible(bibleInfo('bsb')));
+    await tester.tap(find.text('Bible'));
+    await tester.pumpAndSettle();
+    await shot(tester, '15_poetry');
+    final selah = find.text('Selah').first;
+    await tester.ensureVisible(selah);
+    await tester.pumpAndSettle();
+    expect(tester.getTopRight(selah).dx, greaterThan(340));
+    await tester.runAsync(() => app.state.setBible(bibleInfo('web')));
+    await tester.pumpAndSettle();
+    await shot(tester, '16_poetry_web');
+    // The largest text size must still fit.
+    tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    await shot(tester, '17_poetry_largest_text');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('verses are saved from a chapter and from a card', (

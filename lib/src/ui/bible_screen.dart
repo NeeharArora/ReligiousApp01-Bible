@@ -146,6 +146,8 @@ class _BibleScreenState extends State<BibleScreen> {
                         key: i + 1 == _verse ? _target : null,
                         place: VersePlace(_book, _chapter, i + 1),
                         words: words,
+                        lines: bible.lines(_book, _chapter, i + 1),
+                        isFirst: i == 0,
                         note: bible.note(_book, _chapter, i + 1),
                         marked: i + 1 == _verse,
                       ),
@@ -201,12 +203,16 @@ class _VerseLine extends StatelessWidget {
     super.key,
     required this.place,
     required this.words,
+    required this.lines,
+    required this.isFirst,
     required this.note,
     required this.marked,
   });
 
   final VersePlace place;
   final String words;
+  final List<PrintedLine> lines;
+  final bool isFirst;
   final String? note;
   final bool marked;
 
@@ -238,7 +244,9 @@ class _VerseLine extends StatelessWidget {
       );
     }
     final saved = state.isSaved(place.id);
-    return Semantics(
+    final isPoetry = lines.any((l) => l.indent > 0);
+    final style = text.bodyLarge?.copyWith(fontSize: 19, height: 1.5);
+    final verse = Semantics(
       button: true,
       child: Material(
         color: marked ? colors.surfaceContainerHighest : Colors.transparent,
@@ -247,19 +255,25 @@ class _VerseLine extends StatelessWidget {
         child: InkWell(
           onTap: () => _actions(context),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            // The lines of a poem stand closer together than prose verses.
+            padding: EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: isPoetry ? 2 : 6,
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        number,
-                        TextSpan(text: words),
-                      ],
-                    ),
-                    style: text.bodyLarge?.copyWith(fontSize: 19, height: 1.5),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final (i, line) in lines.indexed)
+                        _PrintedLine(
+                          line: line,
+                          number: i == 0 ? number : null,
+                          style: style,
+                        ),
+                    ],
                   ),
                 ),
                 if (saved)
@@ -278,6 +292,9 @@ class _VerseLine extends StatelessWidget {
         ),
       ),
     );
+    return lines.first.gapBefore && !isFirst
+        ? Padding(padding: const EdgeInsets.only(top: 10), child: verse)
+        : verse;
   }
 
   Future<void> _actions(BuildContext context) {
@@ -337,6 +354,113 @@ class _VerseLine extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// A line of a verse. A poetry line that is too long for the screen continues
+/// further in, so that it can't be mistaken for the next line.
+class _PrintedLine extends StatelessWidget {
+  const _PrintedLine({
+    required this.line,
+    required this.number,
+    required this.style,
+  });
+  final PrintedLine line;
+  final TextSpan? number;
+  final TextStyle? style;
+
+  static const _gutter = 30.0, _step = 18.0, _hang = 36.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final number = this.number;
+    final top = line.gapBefore && number == null ? 10.0 : 0.0;
+    final scaler = MediaQuery.textScalerOf(context);
+    // Very large text needs the whole width, or words would break apart.
+    if (line.indent == 0 || scaler.scale(10) > 17) {
+      return Padding(
+        padding: EdgeInsets.only(top: top),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              ?number,
+              TextSpan(text: line.text),
+            ],
+          ),
+          style: style,
+        ),
+      );
+    }
+    // The number stands beside a poem, so that its lines start level.
+    final gutter = scaler.scale(_gutter);
+    return Padding(
+      padding: EdgeInsets.only(top: top),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          SizedBox(
+            width: gutter,
+            child: number == null
+                ? null
+                : Text.rich(number, style: style, softWrap: false),
+          ),
+          Expanded(child: _poetry(context)),
+        ],
+      ),
+    );
+  }
+
+  Widget _poetry(BuildContext context) {
+    if (line.indent == 3) {
+      return Text(line.text, style: style, textAlign: TextAlign.right);
+    }
+    return Padding(
+      padding: EdgeInsets.only(left: _step * (line.indent - 1)),
+      child: _Hanging(text: line.text, style: style, hang: _hang),
+    );
+  }
+}
+
+/// Text whose first row starts [hang] further left than its other rows.
+class _Hanging extends StatelessWidget {
+  const _Hanging({required this.text, required this.style, required this.hang});
+  final String text;
+  final TextStyle? style;
+  final double hang;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final end = _firstRow(context, box.maxWidth);
+      if (end >= text.length) return Text(text, style: style);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(text.substring(0, end).trimRight(), style: style),
+          Padding(
+            padding: EdgeInsets.only(left: hang),
+            child: Text(text.substring(end).trimLeft(), style: style),
+          ),
+        ],
+      );
+    },
+  );
+
+  /// How much of the text fits on its first row.
+  int _firstRow(BuildContext context, double width) {
+    var look = DefaultTextStyle.of(context).style.merge(style);
+    if (MediaQuery.boldTextOf(context)) {
+      look = look.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
+    final painter = TextPainter(
+      text: TextSpan(style: look, text: text),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: width);
+    final end = painter.getLineBoundary(const TextPosition(offset: 0)).end;
+    painter.dispose();
+    return end;
   }
 }
 

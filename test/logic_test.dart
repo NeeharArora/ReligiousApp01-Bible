@@ -68,6 +68,25 @@ void main() {
       // Verses that are not in the oldest manuscripts are left out.
       expect(empty, lessThan(20));
       expect(bible.psalmTitle(3), contains('Absalom'));
+      // Lines and paragraphs never change a word.
+      var poetry = 0;
+      for (final book in bookNames.keys) {
+        for (var c = 1; c <= bible.chapterCount(book); c++) {
+          for (final (i, words) in bible.chapter(book, c).indexed) {
+            final lines = bible.lines(book, c, i + 1);
+            expect(
+              lines.map((l) => l.text).join().replaceAll(' ', ''),
+              words.replaceAll(' ', ''),
+              reason: '${info.id} $book $c:${i + 1}',
+            );
+            if (words.isNotEmpty) {
+              expect(lines.every((l) => l.text.isNotEmpty), isTrue);
+            }
+            if (lines.any((l) => l.indent > 0)) poetry++;
+          }
+        }
+      }
+      expect(poetry, info.id == 'web' ? 7153 : 8181);
     }
   });
 
@@ -87,6 +106,33 @@ void main() {
     expect(app.state.placeInBible(place).id, 'ROM-16-25');
     await app.state.toggleSaved('JHN-3-16');
     expect(app.state.saved, hasLength(1));
+  });
+
+  test('printed lines keep every word', () {
+    final bible = Bible.parse(
+      jsonEncode({
+        'books': {
+          'PSA': [
+            ['He said, “Sing to God—sing praises.”', 'Selah.', 'Amen.'],
+          ],
+        },
+        'layout': {
+          'PSA 1:1': [0, 0, 0, 0, 9, 1, 1, 22, 2, 0],
+          'PSA 1:2': [1],
+        },
+      }),
+    );
+    expect(bible.lines('PSA', 1, 1), [
+      (text: 'He said,', indent: 0, gapBefore: false),
+      (text: '“Sing to God—', indent: 1, gapBefore: true),
+      (text: 'sing praises.”', indent: 2, gapBefore: false),
+    ]);
+    expect(bible.lines('PSA', 1, 2), [
+      (text: 'Selah.', indent: 0, gapBefore: true),
+    ]);
+    expect(bible.lines('PSA', 1, 3), [
+      (text: 'Amen.', indent: 0, gapBefore: false),
+    ]);
   });
 
   test('switching Bibles quickly keeps the last choice', () async {

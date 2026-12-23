@@ -51,8 +51,11 @@ const bibleCatalog = <BibleInfo>[
 
 BibleInfo bibleInfo(String id) => bibleCatalog.firstWhere((b) => b.id == id);
 
+/// One line of a verse as the publisher prints it.
+typedef PrintedLine = ({String text, int indent, bool gapBefore});
+
 class Bible {
-  Bible._(this._books, this._titles, this._notes);
+  Bible._(this._books, this._titles, this._notes, this._layout);
 
   factory Bible.parse(String source) {
     final json = jsonDecode(source) as Map<String, dynamic>;
@@ -60,12 +63,14 @@ class Bible {
       json['books'] as Map<String, dynamic>,
       json['titles'] as Map<String, dynamic>? ?? const {},
       json['notes'] as Map<String, dynamic>? ?? const {},
+      json['layout'] as Map<String, dynamic>? ?? const {},
     );
   }
 
   final Map<String, dynamic> _books;
   final Map<String, dynamic> _titles;
   final Map<String, dynamic> _notes;
+  final Map<String, dynamic> _layout;
 
   int chapterCount(String book) => (_books[book] as List?)?.length ?? 0;
 
@@ -79,6 +84,30 @@ class Bible {
   /// Why a verse is empty in this Bible.
   String? note(String book, int chapter, int verse) =>
       _notes['$book $chapter:$verse'] as String?;
+
+  /// The lines of a verse. Prose is one line with indent 0; poetry has indents
+  /// 1 and 2, and 3 for words set at the right edge, such as "Selah". The first line's gap also marks a new paragraph or stanza.
+  List<PrintedLine> lines(String book, int chapter, int verse) {
+    final words = text(book, chapter, verse) ?? '';
+    final marks = (_layout['$book $chapter:$verse'] as List?)?.cast<int>();
+    final gap = marks != null && marks[0] == 1;
+    if (marks == null || marks.length == 1) {
+      return [(text: words, indent: 0, gapBefore: gap)];
+    }
+    return [
+      for (var i = 1; i < marks.length; i += 3)
+        (
+          text: words
+              .substring(
+                marks[i],
+                i + 3 < marks.length ? marks[i + 3] : words.length,
+              )
+              .trimRight(),
+          indent: marks[i + 1],
+          gapBefore: i == 1 ? gap : marks[i + 2] == 1,
+        ),
+    ];
+  }
 
   /// The verse text, or null when this Bible leaves the verse out.
   String? text(String book, int chapter, int verse) {
