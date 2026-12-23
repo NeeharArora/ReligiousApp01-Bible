@@ -37,6 +37,8 @@ jobs:
           if grep -Eq "^const (supportEmail|websiteUrl) = '';" lib/src/contact.dart; then
             echo "::error::Fill in the contact address and website in lib/src/contact.dart."; exit 1
           fi
+          site=$(sed -n "s/^const websiteUrl = '\(.*\)';/\1/p" lib/src/contact.dart)
+          curl -fsSL "$site" "${site}privacy.html" > /dev/null || { echo "::error::The support or privacy page is not online."; exit 1; }
       - name: Leave out the study notes
         if: ${{ !inputs.study_notes_allowed }}
         run: python3 tool/remove_study_notes.py
