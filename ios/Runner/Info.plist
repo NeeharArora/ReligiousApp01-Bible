@@ -59,6 +59,8 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Used only to save the wallpapers you choose. Your photos are not read.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>When you tap Save to Photos, the wallpaper you made is added to your photo library.</string>
 	<key>CFBundleURLTypes</key>
