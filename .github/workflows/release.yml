@@ -20,10 +20,13 @@ permissions:
 env:
   FLUTTER_VERSION: 3.50.4
 
+  BUNDLE_ID: com.dailybible4u.app
+
 jobs:
-  upload:
-    runs-on: macos-26
-    timeout-minutes: 60
+  # A wrong key or a missing page stops here, before any Mac minutes are used.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - name: Check that everything is filled in
@@ -39,6 +42,19 @@ jobs:
           fi
           site=$(sed -n "s/^const websiteUrl = '\(.*\)';/\1/p" lib/src/contact.dart)
           curl -fsSL "$site" "${site}privacy.html" > /dev/null || { echo "::error::The support or privacy page is not online."; exit 1; }
+      - name: Check the Apple key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: python3 tool/check_apple_key.py "$RUNNER_TEMP/key.p8"
+
+  upload:
+    needs: check
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
       - name: Leave out the study notes
         if: ${{ !inputs.study_notes_allowed }}
         run: python3 tool/remove_study_notes.py
@@ -51,24 +67,24 @@ jobs:
       - name: Save the Apple key for this run
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: |
-          umask 077
-          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/key.p8"
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: python3 tool/check_apple_key.py "$RUNNER_TEMP/key.p8"
       - name: Prepare the app
         env:
           VERSION: ${{ inputs.version }}
         run: flutter build ios --release --config-only --no-codesign --build-name "$VERSION" --build-number "$GITHUB_RUN_NUMBER"
-      - name: Sign and archive
-        env:
-          TEAM: ${{ secrets.APPLE_TEAM_ID }}
-          KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+      # Xcode's own way of signing an archive needs an iPhone registered with Apple. So the
+      # archive is only marked with what the app may do, and the next step signs it for the store.
+      - name: Archive
         run: |
           xcodebuild archive -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
-            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/app.xcarchive" \
-            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
-      - name: Upload
+            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/app.xcarchive" CODE_SIGNING_ALLOWED=NO
+          app="$RUNNER_TEMP/app.xcarchive/Products/Applications/Runner.app"
+          for code in "$app"/Frameworks/*; do codesign --force --sign - "$code"; done
+          codesign --force --sign - --entitlements ios/VerseWidget/VerseWidget.entitlements "$app/PlugIns/VerseWidget.appex"
+          codesign --force --sign - --entitlements ios/Runner/Runner.entitlements "$app"
+      - name: Sign for the App Store
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -79,15 +95,33 @@ jobs:
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
-            <key>teamID</key><string>$TEAM</string>
+            <key>destination</key><string>export</string>
+            <key>teamID</key><string>${TEAM//[[:space:]]/}</string>
             <key>signingStyle</key><string>automatic</string>
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           PLIST
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" -exportPath "$RUNNER_TEMP/export" \
             -exportOptionsPlist "$RUNNER_TEMP/export.plist" -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+            -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "${KEY_ID//[[:space:]]/}" -authenticationKeyIssuerID "${ISSUER//[[:space:]]/}"
+      # Without the shared group the widget would stay empty, so look before uploading.
+      - name: Check the signed app
+        run: |
+          mkdir "$RUNNER_TEMP/signed" && ditto -xk "$RUNNER_TEMP"/export/*.ipa "$RUNNER_TEMP/signed"
+          app="$RUNNER_TEMP/signed/Payload/Runner.app"
+          codesign --verify --deep --strict "$app"
+          for part in "$app" "$app/PlugIns/VerseWidget.appex"; do
+            codesign -d --entitlements - --xml "$part" 2>/dev/null | grep -q "group.$BUNDLE_ID" || { echo "::error::$(basename "$part") lost its shared group."; exit 1; }
+          done
+      - name: Upload
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          KEY_ID="${KEY_ID//[[:space:]]/}"
+          mkdir -p "$RUNNER_TEMP/keys" && cp "$RUNNER_TEMP/key.p8" "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8"
+          API_PRIVATE_KEYS_DIR="$RUNNER_TEMP/keys" xcrun altool --upload-app --type ios --file "$RUNNER_TEMP"/export/*.ipa \
+            --apiKey "$KEY_ID" --apiIssuer "${ISSUER//[[:space:]]/}"
       - name: Remove the Apple key
         if: always()
-        run: rm -f "$RUNNER_TEMP/key.p8"
+        run: rm -rf "$RUNNER_TEMP/key.p8" "$RUNNER_TEMP/keys"
