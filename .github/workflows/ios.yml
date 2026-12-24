@@ -16,7 +16,7 @@ on:
         type: string
         default: macos-26
       widget_only:
-        description: Only check that the widget can be found and added, on this iOS version: 26, 18, 27 or 27-new
+        description: Only check that the widget can be found and added, on this iOS version (26, 18, 27 or 27-new)
         type: string
         default: ''
 
