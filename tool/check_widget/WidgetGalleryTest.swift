@@ -177,8 +177,7 @@ final class WidgetGalleryTest: XCTestCase {
       .withOffset(CGVector(dx: home.frame.width * 0.6, dy: below + 115)).tap()
     sleep(10)
     picture("lock-added")
-    let close = home.buttons["Close"].firstMatch
-    if close.exists { tap(close) }
+    if let close = find("close") { tap(close) }
     sleep(3)
     picture("lock-closed")
     let done = home.buttons["Done"].firstMatch

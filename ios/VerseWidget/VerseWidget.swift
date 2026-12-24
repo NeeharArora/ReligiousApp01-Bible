@@ -159,11 +159,13 @@ struct VerseEntry: TimelineEntry {
   let bible: String
   let theme: WidgetTheme
 
-  /// The book's short name and the verse, such as PSA and 23:1.
+  /// Short enough for the circle, such as John and 14:27, or 1 Cor and 13:4.
   var shortReference: (book: String, verse: String) {
-    let parts = id.split(separator: "-", maxSplits: 1).map(String.init)
-    guard parts.count == 2 else { return ("", reference) }
-    return (parts[0], parts[1].replacingOccurrences(of: "-", with: ":"))
+    guard let space = reference.lastIndex(of: " ") else { return ("", reference) }
+    let book = reference[..<space]
+    let verse = reference[reference.index(after: space)...]
+    let length = book.count <= 6 ? book.count : book.first?.isNumber == true ? 5 : 3
+    return (String(book.prefix(length)), String(verse))
   }
 
   /// Opens this verse in the app. The plugin only reads links with `homeWidget`.
