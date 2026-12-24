@@ -1,11 +1,16 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../data/books.dart';
 import '../data/content.dart';
+import 'card_theme.dart';
 import 'menu_screen.dart';
 import 'modules.dart';
+import 'swipe_arrow.dart';
 import 'unlock_screen.dart';
 import 'verse_page.dart';
 import 'verse_screen.dart';
@@ -45,6 +50,8 @@ class _FeedScreenState extends State<FeedScreen>
   /// ends any swipe between them.
   final _places = <String, int>{};
   int _round = 0;
+
+  final _lessons = SwipeLessons();
 
   AppState get _state =>
       context.getInheritedWidgetOfExactType<AppScope>()!.notifier!;
@@ -146,6 +153,7 @@ class _FeedScreenState extends State<FeedScreen>
                     topic: topic,
                     verses: _feeds[topic]!,
                     places: _places,
+                    lessons: _lessons,
                   ),
               ],
             ),
@@ -208,6 +216,7 @@ class _TopicFeed extends StatefulWidget {
     required this.topic,
     required this.verses,
     required this.places,
+    required this.lessons,
   });
 
   final String topic;
@@ -215,6 +224,7 @@ class _TopicFeed extends StatefulWidget {
 
   /// Where each topic was left. This one starts there and keeps it up to date.
   final Map<String, int> places;
+  final SwipeLessons lessons;
 
   @override
   State<_TopicFeed> createState() => _TopicFeedState();
@@ -228,11 +238,66 @@ class _TopicFeedState extends State<_TopicFeed> {
   );
 
   late final _turn = _Turn(_pages.initialPage);
+  late final _current = ValueNotifier(_pages.initialPage);
+
+  Timer? _nudge;
+  bool _wasTouched = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.lessons.ready.then((_) {
+      if (!mounted) return;
+      setState(() {});
+      if (widget.topic == allTopics) _planNudge();
+    });
+  }
 
   @override
   void dispose() {
+    _nudge?.cancel();
+    _current.dispose();
     _pages.dispose();
     super.dispose();
+  }
+
+  void _planNudge() {
+    if (_wasTouched ||
+        _current.value != 0 ||
+        wantsCalm(context) ||
+        MediaQuery.accessibleNavigationOf(context) ||
+        !widget.lessons.takeNudge()) {
+      return;
+    }
+    _nudge = Timer(const Duration(milliseconds: 1500), _nudgePage);
+  }
+
+  /// Lifts the first page a little, once ever, so that the next one looks out
+  /// from below. Any touch ends it, and the page settles by itself.
+  Future<void> _nudgePage() async {
+    if (_pages.offset != 0 || !TickerMode.valuesOf(context).enabled) return;
+    await _pages.animateTo(
+      56,
+      duration: const Duration(milliseconds: 550),
+      curve: Curves.easeInOutCubic,
+    );
+    if (!mounted || _wasTouched) return;
+    await _pages.animateTo(
+      0,
+      duration: const Duration(milliseconds: 650),
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
+  void _touched(_) {
+    _wasTouched = true;
+    _nudge?.cancel();
+  }
+
+  void _turned(int page) {
+    widget.places[widget.topic] = page;
+    widget.lessons.turned();
+    _current.value = page;
   }
 
   void _turnTo(int page) {
@@ -245,11 +310,63 @@ class _TopicFeedState extends State<_TopicFeed> {
     );
   }
 
+  /// The arrow of a page. It takes the page's color where that is easy to see.
+  Widget _arrow(int page, int? last, VerseCardTheme theme, bool isTall) {
+    final colors = Theme.of(context).colorScheme;
+    final ground = colors.surface.computeLuminance();
+    final accent = [theme.top, theme.bottom].firstWhere((color) {
+      final light = color.computeLuminance();
+      return (max(light, ground) + .05) / (min(light, ground) + .05) >= 4.5;
+    }, orElse: () => colors.onSurface);
+    return SwipeArrow(
+      page: page,
+      current: _current,
+      lessons: widget.lessons,
+      accent: accent,
+      isTall: isTall,
+      words: page + 1 == last
+          ? 'Swipe up for more'
+          : 'Swipe up for the next verse',
+      onNext: () => _turnTo(page + 1),
+      onPrevious: page == 0 ? null : () => _turnTo(page - 1),
+    );
+  }
+
+  /// The offer is the last page, so its arrow points down. The strip above the
+  /// offer continues its color.
+  Widget _offer(int page) {
+    final theme = verseCardTheme('purple');
+    return Column(
+      children: [
+        Container(
+          color: theme.top,
+          padding: const EdgeInsets.only(top: 6),
+          width: double.infinity,
+          child: SwipeArrow(
+            page: page,
+            current: _current,
+            lessons: widget.lessons,
+            accent: theme.ink,
+            color: theme.ink,
+            onPrevious: () => _turnTo(page - 1),
+          ),
+        ),
+        // It hands swipes past its own edges on to these pages itself.
+        Expanded(
+          child: OfferPage(
+            topic: widget.topic == allTopics ? null : widget.topic,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final verses = widget.verses;
-    final isOpen = AppScope.of(context).access.isOpen;
-    final isAll = widget.topic == allTopics;
+    final state = AppScope.of(context);
+    final isOpen = state.access.isOpen;
+    final last = isOpen ? null : verses.length;
     final pages = PageView.builder(
       controller: _pages,
       scrollDirection: Axis.vertical,
@@ -257,17 +374,22 @@ class _TopicFeedState extends State<_TopicFeed> {
       pageSnapping: false,
       // Prepares the pages beside this one, so that swiping never waits.
       allowImplicitScrolling: true,
-      itemCount: isOpen ? null : verses.length + 1,
-      onPageChanged: (page) => widget.places[widget.topic] = page,
+      itemCount: last == null ? null : last + 1,
+      onPageChanged: _turned,
       itemBuilder: (context, page) {
-        if (!isOpen && page == verses.length) {
-          // It hands swipes past its own edges on to these pages itself.
-          return OfferPage(topic: isAll ? null : widget.topic);
-        }
+        if (page == last) return _offer(page);
+        final verse = verses[page % verses.length];
         return VersePage(
-          verse: verses[page % verses.length],
+          verse: verse,
           topic: widget.topic,
-          showHint: isAll && page == 0,
+          // A new person must notice the first one at once.
+          prefersTall: page == 0 && widget.lessons.isNew,
+          arrow: (isTall) => _arrow(
+            page,
+            last,
+            state.lookOf(verse, topic: widget.topic).theme,
+            isTall,
+          ),
           onNext: () => _turnTo(page + 1),
           onPrevious: page == 0 ? null : () => _turnTo(page - 1),
         );
@@ -278,7 +400,7 @@ class _TopicFeedState extends State<_TopicFeed> {
         if (start.depth == 0) _turn.begin(start.metrics);
         return false;
       },
-      child: pages,
+      child: Listener(onPointerDown: _touched, child: pages),
     );
   }
 }

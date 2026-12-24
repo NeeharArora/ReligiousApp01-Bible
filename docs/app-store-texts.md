@@ -1,4 +1,4 @@
-# App Store texts for version 1.1.0
+# App Store texts for version 1.2.0
 
 Copy these into App Store Connect. The limits count characters.
 
@@ -39,43 +39,77 @@ FREE
 • A Home Screen widget with your newest free verse
 Your free verses stay free.
 
-THE FULL APP
+PREMIUM
 • All 300 verses with explanations
 • Both complete Bibles, to read without internet
 • Your own topic in the widget, and a new verse every hour, twice a day or once a day
 • Wallpapers to save to your photos
 
-Try the full app with the free 7-day Trial. After 7 days you are back to your free verses, unless you buy the full app. It costs $9.99 in the United States, paid once. Prices in other countries may differ. It is not a subscription, and nothing is charged automatically.
+ABOUT THE SUBSCRIPTION
+• Name: Premium Monthly
+• Length: 1 month, renews every month
+• Price: $9.99 a month in the United States. Prices in other countries may differ, and the app shows yours before you subscribe.
+• New subscribers get 7 days free. After that, $9.99 a month is charged until you cancel.
+• Payment is charged to your Apple Account.
+• It renews automatically unless you cancel at least 24 hours before the end of the free days or the current month.
+• Cancel or manage it at any time in the iPhone Settings: tap your name, then Subscriptions.
+• If you cancel, Premium stays open until the end of the time you have. After that you are back to your free verses.
+
+Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacy policy: https://neehararora.github.io/daily-bible-4u/privacy.html
 
 PRIVATE
 No ads, no account and no tracking. Your choices and saved verses stay on your iPhone.
 
 ## What's New
 
-• Verses now fill the whole screen, with the explanation below. Swipe up for the next one.
-• Swipe left or right to change the topic.
-• Ten verses are free from the first day, and a new free verse opens every day. They stay free, also after the trial.
-• The widget shows your newest free verse every day.
-• The purchase page asks for the price again by itself, and says what to do if it does not arrive.
+• An animated arrow shows how to move through the verses: swipe up for the next one, down to go back.
+• Premium is now a monthly subscription. New subscribers get 7 days free.
+• Your free verses stay free: ten from the first day, and a new one every day.
+• Fixed: the widget now appears in the iPhone's list of widgets.
+
+## Subscription in App Store Connect
+
+- Group: Daily Bible 4u Premium
+- Product ID: premium_monthly
+- Reference name: Premium Monthly
+- Display name (30): Premium Monthly
+- Description (45): All 300 verses, both Bibles, widget options
+- Length: 1 month. Price: $9.99 in the United States.
+- Introductory offer: free, 1 week, for new subscribers, in all countries.
+- App Review screenshot: `7-premium.png` from the "App Store pictures" run. It shows the purchase page before subscribing, with the name, price, length and free days.
+- `8-subscribed.png` shows the same page with a running subscription. It is a spare picture for App Review.
+- Promotional image (optional, 1024 x 1024): only needed to show the subscription on the App Store page. Leave it empty. A screenshot is not allowed there.
+- The first subscription must be added to the app version on its page, under In-App Purchases and Subscriptions, before the version is sent to review.
+- `trial_7day` and `full_unlock` are no longer used. Do not add them to this version.
 
 ## Notes for the reviewer
 
 No account or sign-in is needed. The app works without internet, except for purchases.
 
-Free verses: the app opens on the first of ten free verses. One more opens each calendar day. They stay free after the trial, and so do the Bible chapters around them.
+FREE VERSES
+The app opens on the first of ten free verses. One more opens each calendar day. They stay free, with or without a subscription, and so do the Bible chapters around them.
 
-Purchase page: swipe up past the tenth verse on the "For you" tab. Or swipe up past the only free verse of a topic, such as Peace. It is also under Menu, Settings, The full app.
+PURCHASE PAGE
+Tap Menu, then the Premium tile. Or swipe up past the tenth verse on the "For you" tab, or past the only free verse of a topic, such as Peace.
 
-There are two in-app purchases, both non-consumable:
-• trial_7day, "7-day Trial", free. It opens the full app for 7 days, as described in guideline 3.1.1. Before it starts, the page states its length, what closes afterwards and the price of the full app. When it ends, the app returns to the free verses. Nothing is charged.
-• full_unlock, one payment. It opens the full app for good.
+SUBSCRIPTION
+There is one auto-renewing subscription: premium_monthly, "Premium Monthly", 1 month, $9.99 in the United States. New subscribers get a 7-day introductory offer, free. After that it renews at the full price until cancelled. The purchase page shows the name, length, price, free days, renewal, how to cancel, Restore, Terms of Use and the privacy policy.
 
-The full app is all 300 verses, both complete Bibles, the widget options for topic and pace, and saving wallpapers.
+Premium opens all 300 verses, both complete Bibles, the widget options for topic and pace, and saving wallpapers. When it ends, the app returns to the free verses.
 
-Restore: tap "Restore purchase" on the purchase page. Apple may ask for the password of the Apple Account.
+RESTORE AND MANAGE
+Restore is on the purchase page. Apple may ask for the password of the Apple Account. A subscriber can open Apple's page to manage or cancel the subscription from the same page. It is also in the iPhone Settings, under the person's name, Subscriptions.
 
-If the App Store does not return the products, the page says so and offers "Try again". The free verses stay open.
+If the App Store does not return the subscription, the page says so and offers to try again. The free verses stay open.
 
-Widget: touch and hold an empty part of the Home Screen, tap Edit, then Add Widget, and search for Daily Bible 4u. On iOS 17, tap the + button instead of Edit. Touch and hold the widget and tap Edit Widget to change it. The widget sells nothing and does not mention the purchase.
+WIDGET
+1. Open the app once.
+2. Touch and hold an empty part of the Home Screen.
+3. Tap Edit, then Add Widget. On iOS 17, tap the + button instead.
+4. Search for Daily Bible 4u and add the widget.
+5. To change it, touch and hold the widget and tap Edit Widget.
+The widget sells nothing and does not mention the subscription.
 
-Wallpapers: Menu, Wallpapers. The pictures are drawn by the app. Saving asks only to add to Photos.
+WALLPAPERS
+Menu, Wallpapers. The pictures are drawn by the app. Saving asks only to add to Photos.

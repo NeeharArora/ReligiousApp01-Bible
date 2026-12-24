@@ -7,6 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:verse_app/main.dart' as app;
 import 'package:verse_app/src/ui/feed_screen.dart';
+import 'package:verse_app/src/ui/swipe_arrow.dart';
+
+/// What the app keeps while a subscription runs. The same keys as in
+/// lib/src/services/access.dart.
+const premiumUntilKey = 'premium_until', premiumIsTrialKey = 'premium_is_trial';
 
 /// Walks through the app in the iPhone simulator. At each stop the app answers
 /// on port 8127 with the picture's name and waits until tool/take_pictures.sh
@@ -82,8 +87,15 @@ void main() {
       await tap(tab);
     }
 
+    final subscribed = {
+      premiumUntilKey: DateTime.now()
+          .add(const Duration(days: 30))
+          .millisecondsSinceEpoch,
+      premiumIsTrialKey: false,
+    };
+
     // The free verses open in a fixed order: John 14:27, then Psalm 23:1.
-    await reopen({});
+    await reopen({SwipeLessons.nudgedKey: true});
     await picture('1-verse');
     await swipeUp();
     await picture('2-next-verse');
@@ -91,7 +103,9 @@ void main() {
     await picture('3-bible');
 
     await reopen({
-      'unlocked': true,
+      ...subscribed,
+      // Someone who knows how to swipe sees only the small arrow.
+      SwipeLessons.turnsKey: SwipeLessons.enough,
       'saved': ['PHP-4-13', 'JHN-3-16'],
     });
     await goToTab('Strength');
@@ -103,15 +117,15 @@ void main() {
     await tap(find.text('Wallpapers'));
     await picture('6-wallpapers');
 
-    // The two pictures that Apple asks for with the in-app purchases.
+    // For App Review: the purchase page before and while subscribed.
     await reopen({});
     await goToTab('Menu');
     await tap(find.byKey(const ValueKey('trial')));
-    await picture('7-trial');
-    await reopen({'trial_started_at': DateTime.now().millisecondsSinceEpoch});
+    await picture('7-premium');
+    await reopen(subscribed);
     await goToTab('Menu');
     await tap(find.byKey(const ValueKey('trial')));
-    await picture('8-buy');
+    await picture('8-subscribed');
     await server.close();
   });
 }

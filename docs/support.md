@@ -8,27 +8,39 @@ Touch and hold an empty part of your Home Screen. Tap Edit, then Add Widget, and
 
 ## How do I set a wallpaper?
 
-In the app, open Wallpapers, choose one and save it to your photos. Saving is part of the full app. Then open Photos, tap Share and choose Use as Wallpaper. Apple does not let apps change the wallpaper themselves.
+In the app, open Wallpapers, choose one and save it to your photos. Saving is part of Premium. Then open Photos, tap Share and choose Use as Wallpaper. Apple does not let apps change the wallpaper themselves.
 
 ## What is free?
 
 Ten verses with their explanations are open from the first day, one for each topic. A new free verse opens every day after that. They stay free, and so do the Bible chapters around them, saving, sharing, and choosing the Bible and the colors. The widget shows your newest free verse.
 
-## What is in the full app?
+## What is in Premium?
 
 All 300 verses with explanations, both complete Bibles, the widget options for topic and how often the verse changes, and saving wallpapers.
 
-## How does the free trial work?
+## What does Premium cost?
 
-The full app opens for 7 days after you accept the free 7-day Trial. After that you are back to your free verses, unless you buy the full app once. It is not a subscription, and you are never charged automatically.
+Premium Monthly is a subscription for $9.99 a month in the United States. Prices in other countries may differ, and the app shows yours before you subscribe. It renews every month until you cancel. Apple charges your Apple Account.
+
+## How do the 7 free days work?
+
+New subscribers get the first 7 days free. After that, the monthly price is charged automatically. If you do not want to pay, cancel at least 24 hours before the free days end.
+
+## How do I cancel?
+
+Open the iPhone Settings, tap your name, then Subscriptions, choose Daily Bible 4u and tap Cancel Subscription. Premium stays open until the end of the time you have. After that you are back to your free verses. Deleting the app does not cancel the subscription.
 
 ## The app shows no price. What can I do?
 
 The price comes from the App Store. Check your internet connection and tap Try again. If your iPhone does not allow purchases, look in the iPhone Settings under Screen Time. Your free verses stay open in the meantime.
 
-## I bought the app on another iPhone. How do I get it back?
+## I have a new iPhone. How do I get Premium back?
 
-Sign in with the same Apple Account, open the app, tap The full app in Settings and tap Restore purchase.
+Sign in with the same Apple Account, open the app, go to the Premium page from the menu and tap Restore.
+
+## How do I move through the verses?
+
+Swipe up for the next verse and down to go back, or tap the small arrow above the bar at the bottom. Swipe left or right to change the topic.
 
 ## Can I get a refund?
 
