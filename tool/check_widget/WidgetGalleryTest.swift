@@ -33,7 +33,8 @@ final class WidgetGalleryTest: XCTestCase {
     try need(add, "No button Add Widget")
     add.tap()
 
-    let search = home.searchFields.firstMatch
+    // The App Library behind the list has a search field of its own.
+    let search = home.searchFields.matching(NSPredicate(format: "identifier != 'dewey-search-field'")).firstMatch
     try need(search, "The widget list did not open", 20)
     sleep(3)  // Until the list has slid up. A tap before that is lost.
     picture("list")

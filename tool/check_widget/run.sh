@@ -36,7 +36,7 @@ grep -E "STEP|SEEN|error:|Test Case|\*\* TEST" "$folder/check.log" | head -250
 
 for f in "$folder"/pictures/*.png; do
   sips -Z 1300 -s format jpeg -s formatOptions 60 "$f" --out "$folder/p.jpg" > /dev/null
-  base64 -i "$folder/p.jpg" | tr -d '\n' | fold -w 60000 | sed "s/^/DATA $(basename "$f" .png) /"
+  base64 -i "$folder/p.jpg" | tr -d '\n' | fold -w 60000 | sed "s/^/DATA widget-$(basename "$f" .png) /"
   echo
 done
 if [ $result != 0 ] || [ -n "${WIDGET_LOG:-}" ]; then
