@@ -7,12 +7,12 @@ from PIL import Image, ImageDraw, ImageFont
 
 SIZE = (1320, 2868)
 PICTURES = [
-    ('1-card', 'A verse for\ntoday', '#4A2C7A', '#FFFFFF'),
-    ('2-explanation', 'Turn it over to see\nwhat it means', '#F3E3B3', '#3A2A06'),
-    ('3-bible', 'Two complete\nBibles, offline', '#1F4E8C', '#FFFFFF'),
-    ('4-saved', 'Keep the verses\nyou love', '#8E1F2F', '#FFFFFF'),
-    ('5-wallpapers', 'Wallpapers for\nyour iPhone', '#2F5D3A', '#FFFFFF'),
-    ('6-colors', 'Colors from the\nchurch year', '#F6F1E7', '#3A2A06'),
+    ('1-verse', 'A Bible verse and\nwhat it means', '#4A2C7A', '#FFFFFF'),
+    ('2-next-verse', 'Swipe up for\nthe next one', '#F3E3B3', '#3A2A06'),
+    ('3-bible', 'Read the whole\nchapter', '#1F4E8C', '#FFFFFF'),
+    ('4-topics', 'Ten topics to\nchoose from', '#8E1F2F', '#FFFFFF'),
+    ('5-menu', 'Keep the verses\nyou love', '#2F5D3A', '#FFFFFF'),
+    ('6-wallpapers', 'Wallpapers for\nyour iPhone', '#F6F1E7', '#3A2A06'),
 ]
 source, out, font_file = sys.argv[1:]
 os.makedirs(out, exist_ok=True)

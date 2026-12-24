@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 /// A color set for the cards, the wallpapers and the widget.
@@ -267,4 +269,60 @@ class MotifPainter extends CustomPainter {
   @override
   bool shouldRepaint(MotifPainter old) =>
       old.motif != motif || old.color != color || old.opacity != opacity;
+}
+
+/// The larger, quieter version of the shapes on the panel above a verse.
+class PanelPainter extends CustomPainter {
+  const PanelPainter({required this.motif, required this.color});
+  final Motif motif;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fill = Paint()..color = color.withValues(alpha: .075);
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    // Drawn for 400 by 360 points, then grown to cover the panel.
+    final scale = math.max(size.width / 400, size.height / 360);
+    canvas.translate(
+      (size.width - 400 * scale) / 2,
+      (size.height - 360 * scale) / 2,
+    );
+    canvas.scale(scale);
+    switch (motif) {
+      case Motif.arches:
+        for (final radius in const [150.0, 108.0, 66.0]) {
+          canvas.drawRRect(
+            RRect.fromLTRBAndCorners(
+              200 - radius,
+              330 - radius * 1.6,
+              200 + radius,
+              400,
+              topLeft: Radius.circular(radius),
+              topRight: Radius.circular(radius),
+            ),
+            fill,
+          );
+        }
+      case Motif.halo:
+        for (final radius in const [190.0, 135.0, 80.0]) {
+          canvas.drawCircle(const Offset(330, 60), radius, fill);
+        }
+      case Motif.cross:
+        // One path, so the crossing is not drawn twice.
+        canvas.drawPath(
+          Path.combine(
+            PathOperation.union,
+            Path()..addRect(const Rect.fromLTWH(286, 60, 34, 308)),
+            Path()..addRect(const Rect.fromLTWH(214, 144, 178, 34)),
+          ),
+          fill,
+        );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(PanelPainter old) =>
+      old.motif != motif || old.color != color;
 }
