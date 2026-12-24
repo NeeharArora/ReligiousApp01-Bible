@@ -4,13 +4,17 @@ on:
   push:
     branches: [main]
   pull_request:
-  # The Mac build uses paid minutes, so it only runs when started by hand.
+  # The Mac build takes long, so it only runs when started by hand.
   workflow_dispatch:
     inputs:
       simulator:
         description: Also open the app in the iPhone simulator and take a picture
         type: boolean
         default: false
+      mac:
+        description: GitHub's Mac to use, such as macos-26 or macos-26-intel. Try another when one is not available.
+        type: string
+        default: macos-26
       widget_only:
         description: Only check that the widget can be found and added, on this iOS version, such as 26 or 18
         type: string
@@ -42,7 +46,7 @@ jobs:
   build:
     needs: check
     if: github.event_name == 'workflow_dispatch' && !inputs.widget_only
-    runs-on: macos-26
+    runs-on: ${{ inputs.mac || 'macos-26' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
