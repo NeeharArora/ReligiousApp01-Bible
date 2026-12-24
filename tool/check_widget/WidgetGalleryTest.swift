@@ -9,7 +9,7 @@ final class WidgetGalleryTest: XCTestCase {
   private let appName = "Daily Bible 4u"
   private var step = 0
 
-  func testWidgetIsInTheListAndOpensTheApp() throws {
+  func test1WidgetIsInTheListAndOpensTheApp() throws {
     continueAfterFailure = false
     app.terminate()
     XCUIDevice.shared.press(.home)
@@ -95,8 +95,9 @@ final class WidgetGalleryTest: XCTestCase {
     picture("opened")
   }
 
-  /// Adds the widget below the clock, as a person does on the Lock Screen.
-  func testWidgetCanBeAddedToTheLockScreen() throws {
+  /// Adds the widget near the clock, as a person does on the Lock Screen.
+  /// Runs last, because it ends in the Lock Screen's editor.
+  func test2WidgetCanBeAddedToTheLockScreen() throws {
     continueAfterFailure = false
     app.terminate()
     let lock = NSSelectorFromString("pressLockButton")
@@ -140,7 +141,7 @@ final class WidgetGalleryTest: XCTestCase {
       XCTFail(problem)
       throw XCTSkip(problem)
     }
-    guard let add = find("Add Widgets") else { try see("No place for widgets") }
+    guard let add = find("Add Widget") else { try see("No place for widgets") }
     add.tap()
     sleep(4)
     picture("lock-list")
@@ -163,6 +164,15 @@ final class WidgetGalleryTest: XCTestCase {
     widget.tap()
     sleep(4)
     picture("lock-added")
+
+    let close = home.buttons["Close"].firstMatch
+    if close.exists && close.isHittable { close.tap() } else { add.tap() }
+    sleep(2)
+    picture("lock-closed")
+    let done = home.buttons["Done"].firstMatch
+    if done.exists && done.isHittable { done.tap() }
+    sleep(4)
+    picture("lock-done")
   }
 
   private func need(_ element: XCUIElement, _ problem: String, _ seconds: Double = 10) throws {
