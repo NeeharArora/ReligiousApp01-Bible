@@ -119,13 +119,22 @@ final class WidgetGalleryTest: XCTestCase {
     picture("which-screen")
     let board = XCUIApplication(bundleIdentifier: "com.apple.PosterBoard")
     let places = [home, board]
+    // The editor's parts never count as hittable, so they are tapped by place.
+    func inSight(_ element: XCUIElement) -> Bool {
+      let frame = element.frame
+      return !frame.isEmpty && home.frame.contains(CGPoint(x: frame.midX, y: frame.midY))
+    }
+    func tap(_ element: XCUIElement) {
+      home.coordinate(withNormalizedOffset: .zero)
+        .withOffset(CGVector(dx: element.frame.midX, dy: element.frame.midY)).tap()
+    }
     func find(_ words: String) -> XCUIElement? {
       let end = Date(timeIntervalSinceNow: 20)
       while Date() < end {
         for place in places where place.exists {
           let all = place.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS[c] %@", words)).allElementsBoundByIndex
-          if let element = all.first(where: { $0.isHittable }) { return element }
+          if let element = all.first(where: inSight) { return element }
         }
         sleep(2)
       }
@@ -142,14 +151,14 @@ final class WidgetGalleryTest: XCTestCase {
       throw XCTSkip(problem)
     }
     guard let add = find("Add Widget") else { try see("No place for widgets") }
-    add.tap()
+    tap(add)
     sleep(4)
     picture("lock-list")
     for _ in 0..<5 {
       let seen = places.contains { place in
         place.exists && place.descendants(matching: .any)
           .matching(NSPredicate(format: "label BEGINSWITH %@", appName)).allElementsBoundByIndex
-          .contains { $0.isHittable }
+          .contains(where: inSight)
       }
       if seen { break }
       home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).press(
@@ -157,20 +166,20 @@ final class WidgetGalleryTest: XCTestCase {
       sleep(1)
     }
     guard let row = find(appName) else { try see("The app is not in the Lock Screen's list") }
-    row.tap()
+    tap(row)
     sleep(4)
     picture("lock-sizes")
     guard let widget = find("Verse") else { try see("The app has no Lock Screen widgets") }
-    widget.tap()
+    tap(widget)
     sleep(4)
     picture("lock-added")
 
     let close = home.buttons["Close"].firstMatch
-    if close.exists && close.isHittable { close.tap() } else { add.tap() }
+    if close.exists { tap(close) }
     sleep(2)
     picture("lock-closed")
     let done = home.buttons["Done"].firstMatch
-    if done.exists && done.isHittable { done.tap() }
+    if done.exists { tap(done) }
     sleep(4)
     picture("lock-done")
   }
