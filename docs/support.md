@@ -36,7 +36,7 @@ The price comes from the App Store. Check your internet connection and tap Try a
 
 ## I have a new iPhone. How do I get Premium back?
 
-Sign in with the same Apple Account, open the app, go to the Premium page from the menu and tap Restore.
+Sign in with the same Apple Account, open the app, go to the Premium page from the menu and tap Restore purchases.
 
 ## How do I move through the verses?
 
