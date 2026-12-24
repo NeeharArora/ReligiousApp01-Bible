@@ -19,6 +19,10 @@ on:
         description: Only check that the widget can be found and added, on this iOS version (26, 18, 27 or 27-new)
         type: string
         default: ''
+      lock_only:
+        description: In that check, only try the Lock Screen
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -154,3 +158,4 @@ jobs:
         env:
           WIDGET_LOG: 1
           AS_BUILT: 1
+          ONLY: ${{ inputs.lock_only && 'test2WidgetCanBeAddedToTheLockScreen' || '' }}

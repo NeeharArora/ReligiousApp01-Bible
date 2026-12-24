@@ -140,48 +140,61 @@ final class WidgetGalleryTest: XCTestCase {
       }
       return nil
     }
-    func see(_ problem: String) throws -> Never {
-      picture("problem")
+    func parts() {
       for place in places where place.exists {
         for line in place.debugDescription.split(separator: "\n") where line.contains("label:") {
           print("SEEN", line.trimmingCharacters(in: .whitespaces).prefix(170))
         }
       }
+    }
+    func see(_ problem: String) throws -> Never {
+      picture("problem")
+      parts()
       XCTFail(problem)
       throw XCTSkip(problem)
     }
-    guard let add = find("Add Widget") else { try see("No place for widgets") }
-    tap(add)
-    sleep(4)
-    picture("lock-list")
-    for _ in 0..<5 {
-      let seen = places.contains { place in
-        place.exists && place.descendants(matching: .any)
-          .matching(NSPredicate(format: "label BEGINSWITH %@", appName)).allElementsBoundByIndex
-          .contains(where: inSight)
-      }
-      if seen { break }
-      home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).press(
-        forDuration: 0.1, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)))
-      sleep(1)
+    // A slow Mac can lose a tap, so the box is tapped until the list is there.
+    var row: XCUIElement?
+    for _ in 0..<3 where row == nil {
+      guard let add = find("Add Widget") else { try see("No place for widgets") }
+      tap(add)
+      sleep(5)
+      picture("lock-list")
+      row = find(appName)
     }
-    guard let row = find(appName) else { try see("The app is not in the Lock Screen's list") }
+    guard let row else { try see("The app is not in the Lock Screen's list") }
     tap(row)
-    sleep(4)
+    guard let title = find("Bible verse on your Home Screen") else {
+      try see("The app has no Lock Screen widgets")
+    }
+    let below = title.frame.maxY
+    sleep(25)  // Until the previews are drawn.
     picture("lock-sizes")
-    guard let widget = find("Verse") else { try see("The app has no Lock Screen widgets") }
-    tap(widget)
-    sleep(4)
-    picture("lock-added")
+    parts()
 
+    // The wide one is to the right of the circle, below the text.
+    home.coordinate(withNormalizedOffset: .zero)
+      .withOffset(CGVector(dx: home.frame.width * 0.6, dy: below + 115)).tap()
+    sleep(10)
+    picture("lock-added")
     let close = home.buttons["Close"].firstMatch
     if close.exists { tap(close) }
-    sleep(2)
+    sleep(3)
     picture("lock-closed")
     let done = home.buttons["Done"].firstMatch
     if done.exists { tap(done) }
-    sleep(4)
+    sleep(5)
     picture("lock-done")
+    XCUIDevice.shared.press(.home)
+    sleep(2)
+    XCUIDevice.shared.perform(lock)
+    sleep(3)
+    XCUIDevice.shared.perform(lock)
+    sleep(4)
+    picture("lock-screen")
+    let verse = home.descendants(matching: .any)
+      .matching(NSPredicate(format: "label CONTAINS 'John 14:27'")).firstMatch
+    if !verse.waitForExistence(timeout: 20) { try see("The verse is not on the Lock Screen") }
   }
 
   private func need(_ element: XCUIElement, _ problem: String, _ seconds: Double = 10) throws {

@@ -11,7 +11,7 @@ rm -rf "$app" && cp -R "$root/build/ios/iphonesimulator/Runner.app" "$app"
 
 # Flutter can't build the App Store form for a simulator, but the widget can be:
 # optimized and stripped, because that is where widgets get lost.
-# With AS_BUILT the one inside the app is kept.
+# ONLY names one test. With AS_BUILT the one inside the app is kept.
 if [ -z "${AS_BUILT:-}" ]; then
   xcodebuild -quiet -project "$root/ios/Runner.xcodeproj" -target VerseWidgetExtension -configuration Release \
     -sdk iphonesimulator -arch arm64 SYMROOT="$folder/build" DEPLOYMENT_POSTPROCESSING=YES || exit 1
@@ -36,7 +36,8 @@ sleep 10
 mkdir -p "$folder/pictures"
 TEST_RUNNER_PICTURES=$folder/pictures perl -e 'alarm shift; exec @ARGV' 800 \
   xcodebuild test -project "$root/tool/check_widget/WidgetCheck.xcodeproj" -scheme WidgetCheck \
-  -destination "id=$device" -derivedDataPath "$folder/check" > "$folder/check.log" 2>&1
+  -destination "id=$device" -derivedDataPath "$folder/check" \
+  ${ONLY:+"-only-testing:WidgetCheck/WidgetGalleryTest/$ONLY"} > "$folder/check.log" 2>&1
 result=$?
 grep -E "STEP|SEEN|error:|Test Case|\*\* TEST" "$folder/check.log" | head -500
 
@@ -47,7 +48,7 @@ for f in "$folder"/pictures/*.png; do
 done
 if [ $result != 0 ] || [ -n "${WIDGET_LOG:-}" ]; then
   xcrun simctl spawn "$device" log show --last 14m --info --style compact \
-    --predicate '(process == "chronod" AND category IN {"descriptor","extensions-verbose","session"} AND eventMessage CONTAINS "dailybible4u") OR (process == "VerseWidgetExtension" AND messageType IN {16,17})' \
+    --predicate '(process == "chronod" AND category IN {"descriptor","extensions-verbose","session"} AND eventMessage CONTAINS "dailybible4u") OR (process == "chronod" AND messageType IN {16,17} AND eventMessage CONTAINS "dailybible4u") OR (process == "VerseWidgetExtension" AND messageType IN {16,17})' \
     | cut -c1-330 | head -100
   for f in $(ls -t ~/Library/Logs/DiagnosticReports/VerseWidget* 2> /dev/null | head -2); do head -c 6000 "$f"; done
 fi
