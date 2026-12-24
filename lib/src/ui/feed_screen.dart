@@ -32,9 +32,7 @@ class _FeedScreenState extends State<FeedScreen>
     length: _tabs.length + 1,
     initialIndex: _forYou,
     // With reduced motion the tabs change at once.
-    animationDuration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : null,
+    animationDuration: wantsCalm(context) ? Duration.zero : null,
     vsync: this,
   );
 
@@ -43,7 +41,8 @@ class _FeedScreenState extends State<FeedScreen>
   final _feeds = <String, List<Verse>>{};
   String? _today;
 
-  /// The page each tab was left on. A new [_round] makes the tabs go there.
+  /// The page each tab was left on. A new [_round] makes the tabs go there, and
+  /// ends any swipe between them.
   final _places = <String, int>{};
   int _round = 0;
 
@@ -136,13 +135,14 @@ class _FeedScreenState extends State<FeedScreen>
           _Tabs(controller: _tab, labels: ['Menu', ..._tabs.values]),
           Expanded(
             child: TabBarView(
+              key: ValueKey(_round),
               controller: _tab,
               physics: const _Crisp(),
               children: [
                 MenuPage(onTopic: _goTo),
                 for (final topic in _tabs.keys)
                   _TopicFeed(
-                    key: ValueKey((topic, _round)),
+                    key: ValueKey(topic),
                     topic: topic,
                     verses: _feeds[topic]!,
                     places: _places,
@@ -227,29 +227,34 @@ class _TopicFeedState extends State<_TopicFeed> {
     keepPage: false,
   );
 
+  late final _turn = _Turn(_pages.initialPage);
+
   @override
   void dispose() {
     _pages.dispose();
     super.dispose();
   }
 
-  void _turnTo(int page) => MediaQuery.disableAnimationsOf(context)
-      ? _pages.jumpToPage(page)
-      : _pages.animateToPage(
-          page,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
-        );
+  void _turnTo(int page) {
+    _turn.goal = page;
+    if (wantsCalm(context)) return _pages.jumpToPage(page);
+    _pages.animateToPage(
+      page,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final verses = widget.verses;
     final isOpen = AppScope.of(context).access.isOpen;
     final isAll = widget.topic == allTopics;
-    return PageView.builder(
+    final pages = PageView.builder(
       controller: _pages,
       scrollDirection: Axis.vertical,
-      physics: const _Crisp(),
+      physics: _OnePerSwipe(_turn),
+      pageSnapping: false,
       // Prepares the pages beside this one, so that swiping never waits.
       allowImplicitScrolling: true,
       itemCount: isOpen ? null : verses.length + 1,
@@ -268,6 +273,13 @@ class _TopicFeedState extends State<_TopicFeed> {
         );
       },
     );
+    return NotificationListener<ScrollStartNotification>(
+      onNotification: (start) {
+        if (start.depth == 0) _turn.begin(start.metrics);
+        return false;
+      },
+      child: pages,
+    );
   }
 }
 
@@ -282,4 +294,57 @@ class _Crisp extends ScrollPhysics {
   @override
   SpringDescription get spring =>
       SpringDescription.withDampingRatio(mass: .5, stiffness: 260, ratio: 1.05);
+}
+
+/// Where the last swipe leads, and where the finger took over from it.
+class _Turn {
+  _Turn(this.goal);
+  int goal;
+  late int from = goal;
+  double start = 0;
+
+  void begin(ScrollMetrics pages) {
+    from = goal;
+    start = pages.pixels;
+  }
+}
+
+/// Every swipe moves on by one page from where the last one leads, also when
+/// that one is still moving. Flutter's own [PageScrollPhysics] goes by the
+/// position on the screen, so it loses the second of two quick swipes.
+class _OnePerSwipe extends _Crisp {
+  const _OnePerSwipe(this.turn, {super.parent});
+  final _Turn turn;
+
+  @override
+  _OnePerSwipe applyTo(ScrollPhysics? ancestor) =>
+      _OnePerSwipe(turn, parent: buildParent(ancestor));
+
+  @override
+  Simulation? createBallisticSimulation(ScrollMetrics pages, double velocity) {
+    final ScrollMetrics(:pixels, :viewportDimension) = pages;
+    final tolerance = toleranceFor(pages);
+    final goal = velocity.abs() <= tolerance.velocity
+        ? (pixels / viewportDimension).round()
+        : velocity > 0
+        ? turn.from + (pixels > turn.start ? 1 : 0)
+        : turn.from - (pixels < turn.start ? 1 : 0);
+    final target = (goal * viewportDimension).clamp(
+      pages.minScrollExtent,
+      pages.maxScrollExtent,
+    );
+    turn.goal = (target / viewportDimension).round();
+    // Beyond the first or last page, it springs back as everywhere else.
+    if (pages.outOfRange) {
+      return super.createBallisticSimulation(pages, velocity);
+    }
+    if (target == pixels) return null;
+    return ScrollSpringSimulation(
+      spring,
+      pixels,
+      target,
+      velocity,
+      tolerance: tolerance,
+    );
+  }
 }

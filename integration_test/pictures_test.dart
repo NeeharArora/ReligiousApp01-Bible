@@ -59,9 +59,11 @@ void main() {
     }
 
     Future<void> swipeUp() async {
+      // Longer than half a page. A slow simulator may see no speed in it, and
+      // then only the distance turns the page.
       await tester.flingFrom(
-        tester.getCenter(find.byType(FeedScreen)),
-        const Offset(0, -300),
+        tester.getCenter(find.byType(FeedScreen)) + const Offset(0, 250),
+        const Offset(0, -600),
         1500,
       );
       await settle();
@@ -72,7 +74,13 @@ void main() {
       await settle();
     }
 
-    Finder tab(String label) => find.widgetWithText(Tab, label);
+    /// The tabs scroll, so the one to tap may be out of sight.
+    Future<void> goToTab(String label) async {
+      final tab = find.widgetWithText(Tab, label);
+      await tester.ensureVisible(tab);
+      await settle();
+      await tap(tab);
+    }
 
     // The free verses open in a fixed order: John 14:27, then Psalm 23:1.
     await reopen({});
@@ -86,22 +94,22 @@ void main() {
       'unlocked': true,
       'saved': ['PHP-4-13', 'JHN-3-16'],
     });
-    await tap(tab('Strength'));
+    await goToTab('Strength');
     await swipeUp();
     await swipeUp();
     await picture('4-topics');
-    await tap(tab('Menu'));
+    await goToTab('Menu');
     await picture('5-menu');
     await tap(find.text('Wallpapers'));
     await picture('6-wallpapers');
 
     // The two pictures that Apple asks for with the in-app purchases.
     await reopen({});
-    await tap(tab('Menu'));
+    await goToTab('Menu');
     await tap(find.byKey(const ValueKey('trial')));
     await picture('7-trial');
     await reopen({'trial_started_at': DateTime.now().millisecondsSinceEpoch});
-    await tap(tab('Menu'));
+    await goToTab('Menu');
     await tap(find.byKey(const ValueKey('trial')));
     await picture('8-buy');
     await server.close();

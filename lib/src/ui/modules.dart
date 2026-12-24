@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'card_theme.dart';
@@ -112,18 +113,25 @@ ThemeData appTheme(Brightness brightness) {
   );
 }
 
-/// A short message near the bottom, [above] the bar that is there.
+/// A short message near the bottom, [above] the bar that is there. Swipes that
+/// begin on it move the [pages] behind it.
 void say(
   BuildContext context,
   String message, {
   SnackBarAction? action,
   double above = 0,
+  ScrollableState? pages,
 }) => ScaffoldMessenger.of(context)
   ..clearSnackBars()
   ..showSnackBar(
     SnackBar(
-      content: Text(message),
+      content: pages == null
+          ? Text(message)
+          : _SwipeThrough(pages: pages, child: Text(message)),
+      padding: pages == null ? null : EdgeInsets.zero,
       action: action,
+      // Otherwise a message with an action would stay until it is tapped.
+      persist: false,
       margin: EdgeInsets.fromLTRB(
         20,
         0,
@@ -133,8 +141,50 @@ void say(
     ),
   );
 
+/// Whether the person asked for less movement on the screen. The iPhone's own
+/// switch is [MediaQueryData.reduceMotion].
+bool wantsCalm(BuildContext context) =>
+    MediaQuery.reduceMotionOf(context) ||
+    MediaQuery.disableAnimationsOf(context);
+
 void openScreen(BuildContext context, Widget screen) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+
+class _SwipeThrough extends StatefulWidget {
+  const _SwipeThrough({required this.pages, required this.child});
+  final ScrollableState pages;
+  final Widget child;
+
+  @override
+  State<_SwipeThrough> createState() => _SwipeThroughState();
+}
+
+class _SwipeThroughState extends State<_SwipeThrough> {
+  Drag? _drag;
+
+  @override
+  void dispose() {
+    _drag?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    excludeFromSemantics: true,
+    onVerticalDragStart: (start) {
+      if (!widget.pages.mounted) return;
+      _drag = widget.pages.position.drag(start, () => _drag = null);
+    },
+    onVerticalDragUpdate: (move) => _drag?.update(move),
+    onVerticalDragEnd: (end) => _drag?.end(end),
+    onVerticalDragCancel: () => _drag?.cancel(),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: widget.child,
+    ),
+  );
+}
 
 /// A screen with a large title, a column of tiles and an optional footer.
 class AppPage extends StatelessWidget {
