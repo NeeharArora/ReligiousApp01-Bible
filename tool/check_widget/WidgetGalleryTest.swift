@@ -179,6 +179,9 @@ final class WidgetGalleryTest: XCTestCase {
     picture("lock-added")
     if let close = find("close") { tap(close) }
     sleep(3)
+    // A tap outside closes the list, and only then is there a button Done.
+    home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.41)).tap()
+    sleep(3)
     picture("lock-closed")
     let done = home.buttons["Done"].firstMatch
     if done.exists { tap(done) }

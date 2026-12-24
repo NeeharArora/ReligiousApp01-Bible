@@ -39,7 +39,7 @@ class WidgetGuideScreen extends StatelessWidget {
     ),
     (
       'Tap the verse or the small circle',
-      'Then tap Done. To put the verse reference above the clock instead, '
+      'Close the list, then tap Done. To put the verse reference above the clock instead, '
           'tap the date.',
     ),
   ];
