@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:verse_app/src/app_state.dart';
 import 'package:verse_app/src/data/content.dart';
@@ -19,8 +18,8 @@ import 'package:verse_app/src/ui/widget_guide_screen.dart';
 import 'support.dart';
 
 /// A shop that gives the prepared answers in turn, and then the last one.
-class PreparedShop extends SimulatedShop {
-  PreparedShop(this.answers) : super(clock: () => now);
+class PreparedShop extends TestShop {
+  PreparedShop(this.answers);
   final List<Offer> answers;
   int asked = 0;
 
@@ -32,57 +31,26 @@ class PreparedShop extends SimulatedShop {
       answers[asked < answers.length ? asked++ : answers.length - 1];
 }
 
-class SlowShop extends SimulatedShop {
-  final answer = Completer<void>();
+class SlowShop extends TestShop {
+  final answer = Completer<bool>();
 
   @override
-  Future<void> check() async {}
-
-  @override
-  Future<void> restore() => answer.future;
+  Future<bool> sync() => answer.future;
 }
 
-const ready = Offer(price: r'$9.99', hasTrial: true);
+const ready = Offer(price: r'$9.99', trial: Period(1, 'week'));
+
+/// For someone who has already had the free days.
+const noTrial = Offer(price: r'$9.99');
 const silent = Offer(
   problem: OfferProblem.noAnswer,
-  detail: 'storekit2_products_error: The Internet connection appears offline.',
+  detail: 'no_answer: The Internet connection appears offline.',
 );
 const notYet = Offer(
   problem: OfferProblem.notOffered,
-  detail: 'Not offered yet: trial_7day, full_unlock',
+  detail: 'Not offered yet: premium_monthly',
 );
-
-/// Stands in for the in_app_purchase plugin.
-class FakeStore implements InAppPurchase {
-  FakeStore({this.found = const {}, this.error, this.isAllowed = true});
-  Set<String> found;
-  IAPError? error;
-  bool isAllowed;
-
-  @override
-  Future<bool> isAvailable() async => isAllowed;
-
-  @override
-  Future<ProductDetailsResponse> queryProductDetails(Set<String> ids) async =>
-      ProductDetailsResponse(
-        productDetails: [
-          for (final id in ids.intersection(found))
-            ProductDetails(
-              id: id,
-              title: id,
-              description: '',
-              price: id == 'full_unlock' ? '9,99 €' : '0,00 €',
-              rawPrice: 9.99,
-              currencyCode: 'EUR',
-            ),
-        ],
-        notFoundIDs: ids.difference(found).toList(),
-        error: error,
-      );
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+const subscribe = r'Subscribe for $9.99 a month';
 
 /// Shows one screen as the app would. [screen] is opened from an empty page, so
 /// that it has a way back.
@@ -90,7 +58,7 @@ Future<TestApp> show(
   WidgetTester tester,
   Widget screen, {
   Map<String, Object> saved = const {},
-  SimulatedShop? store,
+  TestShop? store,
   Size size = const Size(393, 852),
   double textScale = 1,
   Brightness brightness = Brightness.light,
@@ -125,6 +93,26 @@ Future<TestApp> show(
   navigator.currentState!.push(MaterialPageRoute<void>(builder: (_) => screen));
   await tester.pumpAndSettle();
   return app;
+}
+
+/// An iPhone on which Apple's own sheet can't be shown.
+class _NoSheet extends TestShop {
+  @override
+  Future<void> manage() async => throw const ShopException('no window');
+}
+
+/// Collects the addresses that the app opens in the browser.
+List<String> watchAddresses() {
+  final opened = <String>[];
+  const channel = MethodChannel('plugins.flutter.io/url_launcher');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    opened.add((call.arguments as Map)['url'] as String);
+    return true;
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  return opened;
 }
 
 /// The offer as the feed holds it: below a tab bar, in a page view.
@@ -272,33 +260,23 @@ void main() {
       expect(freeAtStart + dayNumber(now) - sent.firstDay, 10);
     });
 
-    test('stay free during and after the trial, and after a refund', () async {
+    test('stay free during and after Premium, and after a refund', () async {
       final app = await makeApp();
       later(3);
-      await app.shop.buy(ShopProduct.trial);
+      await app.access.buy();
+      await app.access.manage();
       expect(app.state.feed(allTopics), hasLength(300));
       later(10);
-      expect(app.state.access.level, AccessLevel.ended);
+      expect(app.access.hasEnded, isTrue);
       expect(app.state.freeCount, 20);
       expect(app.state.feed(allTopics), hasLength(20));
       expect(app.state.canReadChapter('JHN', 14), isTrue);
 
-      await app.shop.buy(ShopProduct.unlock);
+      await app.access.buy();
       expect(app.state.feed(allTopics), hasLength(300));
       later(11);
-      await app.shop.refund(ShopProduct.unlock);
+      await app.shop.refund();
       expect(app.state.feed(allTopics), hasLength(21));
-    });
-
-    test('count from the trial after a new installation', () async {
-      final keychain = FakeTrialMemory();
-      final first = await makeApp(memory: keychain);
-      later(2);
-      await first.shop.buy(ShopProduct.trial);
-      later(30);
-      final second = await makeApp(memory: keychain);
-      expect(second.state.access.level, AccessLevel.ended);
-      expect(second.state.freeCount, 10 + 28);
     });
 
     test('open their chapters, and the Bible starts at one of them', () async {
@@ -306,117 +284,256 @@ void main() {
       expect(app.state.canReadChapter('JHN', 14), isTrue);
       expect(app.state.canReadChapter('JHN', 15), isFalse);
       expect(app.state.readingPlace, (book: 'JHN', chapter: 14));
-      await app.shop.buy(ShopProduct.trial);
+      await app.access.buy();
       expect(app.state.canReadChapter('JHN', 15), isTrue);
       expect(app.state.readingPlace, (book: 'GEN', chapter: 1));
     });
   });
 
   group("Apple's answer", () {
-    const both = {'trial_7day', 'full_unlock'};
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final asked = <String>[];
+    late AppStoreShop shop;
 
-    test('with both purchases', () async {
-      final offer = await AppStoreShop(FakeStore(found: both)).offer();
-      expect(offer.price, '9,99 €');
-      expect(offer.isComplete, isTrue);
+    /// Stands in for `SubscriptionStore` in AppDelegate.swift.
+    void answer(Object? Function(String method) reply) {
+      asked.clear();
+      shop = AppStoreShop();
+      messenger.setMockMethodCallHandler(AppStoreShop.channel, (call) async {
+        expect(call.arguments, anyOf('premium_monthly', isNull));
+        asked.add(call.method);
+        return reply(call.method);
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(AppStoreShop.channel, null),
+      );
+    }
+
+    int at(int days) =>
+        DateTime.now().add(Duration(days: days)).millisecondsSinceEpoch;
+
+    test('with a price and free days', () async {
+      answer(
+        (_) => {
+          'canPay': true,
+          'price': '9,99 €',
+          'unit': 'month',
+          'count': 1,
+          'trialUnit': 'week',
+          'trialCount': 1,
+        },
+      );
+      final offer = await shop.offer();
+      expect((offer.price, offer.isComplete), ('9,99 €', true));
+      expect(offer.period.perPeriod, 'a month');
+      expect(offer.period.often, 'every month');
+      expect(offer.trial!.length, '7 days');
       expect(offer.detail, isNull);
     });
 
-    test('without any means that they are not offered yet', () async {
-      // The plugin reports an empty answer as an error of its own.
-      final offer = await AppStoreShop(
-        FakeStore(
-          error: IAPError(
-            source: 'app_store',
-            code: 'storekit_no_response',
-            message: 'StoreKit: Failed to get response from platform.',
-          ),
-        ),
-      ).offer();
+    test('without free days for someone who has had them', () async {
+      answer(
+        (_) => {'canPay': true, 'price': '9,99 €', 'unit': 'month', 'count': 1},
+      );
+      expect((await shop.offer()).trial, isNull);
+    });
+
+    test('tells apart why there is no price', () async {
+      answer((_) => {'canPay': true});
+      var offer = await shop.offer();
       expect(offer.problem, OfferProblem.notOffered);
-      expect(offer.detail, 'Not offered yet: trial_7day, full_unlock');
+      expect(offer.detail, 'Not offered yet: premium_monthly');
+
+      answer((_) => throw PlatformException(code: 'no_answer', message: 'off'));
+      offer = await shop.offer();
+      expect(offer.problem, OfferProblem.noAnswer);
+      expect(offer.detail, 'no_answer: off');
+
+      answer((_) => {'canPay': false, 'price': r'$9.99'});
+      expect((await shop.offer()).problem, OfferProblem.notAllowed);
     });
 
-    test('that never came is told apart', () async {
-      final offer = await AppStoreShop(
-        FakeStore(
-          error: IAPError(
-            source: 'app_store',
-            code: 'storekit2_products_error',
-            message: 'offline',
+    test('about a running subscription', () async {
+      final ends = at(20);
+      answer(
+        (_) => {
+          'ends': ends,
+          'since': at(-40),
+          'isTrial': false,
+          'isRevoked': false,
+          'isActive': true,
+          'willRenew': false,
+          'needsPayment': false,
+          'signed': at(0),
+        },
+      );
+      final found = (await shop.subscription())!;
+      expect(found.endsAt.millisecondsSinceEpoch, ends);
+      expect(
+        (found.willRenew, found.isTrial, found.isOver),
+        (false, false, false),
+      );
+      expect(found.since, isNotNull);
+    });
+
+    test('is final only when Apple gave it after the end', () async {
+      Map<String, Object> expired(int signed) => {
+        'ends': at(-1),
+        'isActive': false,
+        'willRenew': true,
+        'signed': at(signed),
+      };
+      // An old copy, read without internet.
+      answer((_) => expired(-9));
+      expect((await shop.subscription())!.isOver, isFalse);
+      answer((_) => expired(0));
+      expect((await shop.subscription())!.isOver, isTrue);
+      answer((_) => {'ends': at(9), 'isRevoked': true});
+      expect((await shop.subscription())!.isOver, isTrue);
+    });
+
+    test('is missing without a subscription or an answer', () async {
+      answer((_) => null);
+      expect(await shop.subscription(), isNull);
+      answer((_) => throw PlatformException(code: 'failed'));
+      expect(await shop.subscription(), isNull);
+    });
+
+    test('to a purchase', () async {
+      answer((_) => {'ends': at(7), 'isTrial': true, 'isRevoked': false});
+      final bought = await shop.buy();
+      expect(bought.outcome, BuyOutcome.bought);
+      expect(bought.subscription!.isTrial, isTrue);
+      expect(bought.subscription!.willRenew, isTrue);
+      answer((_) => {'outcome': 'pending'});
+      expect((await shop.buy()).outcome, BuyOutcome.pending);
+      answer((_) => {'outcome': 'cancelled'});
+      expect((await shop.buy()).outcome, BuyOutcome.cancelled);
+      answer((_) => throw PlatformException(code: 'cancelled'));
+      expect((await shop.buy()).outcome, BuyOutcome.cancelled);
+      answer((_) => throw PlatformException(code: 'not_allowed'));
+      await expectLater(
+        shop.buy(),
+        throwsA(
+          isA<ShopException>().having(
+            (e) => e.message,
+            'message',
+            contains('Screen Time'),
           ),
         ),
-      ).offer();
-      expect(offer.problem, OfferProblem.noAnswer);
-      expect(offer.detail, 'storekit2_products_error: offline');
+      );
     });
 
-    test('with only one of them keeps what is there', () async {
-      final store = FakeStore(found: {'full_unlock'});
-      final shop = AppStoreShop(store);
-      final first = await shop.offer();
-      expect(first.price, '9,99 €');
-      expect((first.hasTrial, first.isComplete), (false, false));
-      expect(first.problem, isNull);
-      store.found = both;
-      expect((await shop.offer()).isComplete, isTrue);
+    test('to restoring and managing', () async {
+      answer((_) => null);
+      expect(await shop.sync(), isTrue);
+      await shop.manage();
+      expect(asked, ['sync', 'manage']);
+      answer((_) => throw PlatformException(code: 'cancelled'));
+      expect(await shop.sync(), isFalse);
+      answer((_) => throw PlatformException(code: 'failed'));
+      await expectLater(shop.manage(), throwsA(isA<ShopException>()));
     });
 
-    test('is not used while purchases are turned off', () async {
-      final offer = await AppStoreShop(FakeStore(found: both, isAllowed: false))
-          .offer();
-      expect(offer.problem, OfferProblem.notAllowed);
+    test('arrives by itself when something changes', () async {
+      answer((_) => null);
+      var changes = 0;
+      shop.onChange = () => changes++;
+      shop.start();
+      await messenger.handlePlatformMessage(
+        AppStoreShop.channel.name,
+        const StandardMethodCodec().encodeMethodCall(
+          const MethodCall('changed'),
+        ),
+        (_) {},
+      );
+      expect(changes, 1);
+    });
+
+    test('is asked for under the same names in Swift', () {
+      final swift = File('ios/Runner/AppDelegate.swift').readAsStringSync();
+      for (final name in [
+        'verse_app/subscription', 'changed', //
+        'offer', 'status', 'buy', 'sync', 'manage',
+        'cancelled', 'no_answer', 'not_allowed', 'pending',
+        'canPay', 'price', 'unit', 'count', 'trialUnit', 'trialCount',
+        'ends', 'since', 'isTrial', 'isRevoked', 'isActive', 'willRenew',
+        'needsPayment', 'signed', 'graceEnds',
+      ]) {
+        expect(swift, contains('"$name"'));
+      }
     });
   });
 
+  test('periods read as people say them', () {
+    expect(const Period(1, 'day').length, '1 day');
+    expect(const Period(2, 'week').length, '14 days');
+    expect(const Period(1, 'month').length, '1 month');
+    expect(const Period(1, 'year').perPeriod, 'a year');
+    expect(const Period(3, 'month').perPeriod, 'every 3 months');
+  });
+
   group('the offer', () {
-    testWidgets('says what the trial is before it can start', (tester) async {
+    double sizeOf(WidgetTester tester, String text) => tester
+        .widget<RichText>(
+          find.descendant(
+            of: find.text(text).first,
+            matching: find.byType(RichText),
+          ),
+        )
+        .text
+        .style!
+        .fontSize!;
+
+    testWidgets('says everything before anyone pays', (tester) async {
       final app = await show(tester, feedWith(const OfferPage()));
       expect(find.text('You’ve read your 10 free verses'), findsOne);
-      expect(
-        find.text(
-          'A new free verse opens tomorrow, and another every day after that.',
-        ),
-        findsOne,
-      );
-      expect(find.textContaining('all 300 verses'), findsOne);
-      // App Store rule 3.1.1.
-      expect(
-        find.text(
-          'The trial is free for 7 days. Then everything beyond your free '
-          r'verses closes, unless you pay $9.99 once. It is not a '
-          'subscription, and nothing is charged automatically.',
-        ),
-        findsOne,
-      );
-      expect(find.text(r'Buy once for $9.99'), findsOne);
+      expect(find.text('Daily Bible 4u Premium'), findsOne);
+      expect(find.textContaining('All 300 verses'), findsOne);
+      // App Store rule 3.1.2.
+      const terms =
+          r'7 days free, then $9.99 a month. Renews every month until you '
+          'cancel.';
+      expect(find.text(terms), findsOne);
+      expect(find.textContaining('at least 24 hours before'), findsOne);
+      expect(sizeOf(tester, r'$9.99 a month'), greaterThan(30));
+      expect(sizeOf(tester, terms), lessThan(16));
+      expect(find.textContaining('free'), findsNWidgets(3));
+      for (final link in ['Restore purchases', 'Terms of Use', 'Privacy']) {
+        expect(find.text(link), findsOne);
+      }
       expect(find.textContaining('—'), findsNothing);
       await shot(tester, '01_offer');
 
-      await tester.tap(find.text('Start the 7-day Trial'));
+      await tester.tap(find.text(subscribe));
       await tester.pumpAndSettle();
-      expect(app.state.access.level, AccessLevel.trial);
-      expect(find.text('7 free days left'), findsOne);
-      expect(find.text('Start the 7-day Trial'), findsNothing);
+      expect(app.access.level, AccessLevel.trial);
+      expect(find.text('Your free trial is on'), findsOne);
+      expect(find.text(subscribe), findsNothing);
     });
 
-    testWidgets('for a topic, and on a later day', (tester) async {
-      final app = await show(
+    testWidgets('promises free days only to those who get them', (
+      tester,
+    ) async {
+      await show(
         tester,
         feedWith(const OfferPage(topic: 'peace')),
         brightness: Brightness.dark,
+        store: PreparedShop([noTrial]),
       );
-      expect(find.text('More on peace is in the full app'), findsOne);
+      expect(find.text('More on peace is part of Premium'), findsOne);
+      expect(find.textContaining('7 days'), findsNothing);
+      expect(find.text('Renews every month until you cancel.'), findsOne);
       await shot(tester, '02_offer_topic_dark');
-      later(4);
-      app.state.access.refresh();
-      await tester.pumpWidget(
-        AppScope(
-          notifier: app.state,
-          child: const MaterialApp(home: Scaffold(body: OfferPage())),
-        ),
+    });
+
+    testWidgets('counts the free verses of a later day', (tester) async {
+      await show(
+        tester,
+        feedWith(const OfferPage()),
+        saved: {'first_day': dayNumber(now) - 4},
       );
-      await tester.pumpAndSettle();
       expect(find.text('You’ve read your 14 free verses'), findsOne);
     });
 
@@ -430,46 +547,194 @@ void main() {
       expect(find.textContaining('tomorrow'), findsNothing);
     });
 
-    testWidgets('buys the full app', (tester) async {
-      final app = await show(tester, const UnlockScreen());
-      await tester.tap(find.text(r'Buy once for $9.99'));
-      await tester.pumpAndSettle();
-      expect(app.state.access.level, AccessLevel.unlocked);
-      expect(find.text('Everything is open'), findsOne);
-      await shot(tester, '06_unlocked');
-    });
-
     testWidgets('has a page of its own with a way back', (tester) async {
       await show(tester, const UnlockScreen());
-      expect(find.text('Open the full app'), findsOne);
-      expect(find.text('Privacy'), findsOne);
-      expect(find.text('Help and contact'), findsOne);
+      expect(find.text('Daily Bible 4u Premium'), findsOne);
       await shot(tester, '03_unlock');
-      await tester.tap(find.text('Restore purchase'));
+      await tester.tap(find.text('Restore purchases'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('No purchase of the full app'), findsOne);
+      expect(find.textContaining('No active subscription'), findsOne);
+      final opened = watchAddresses();
+      await tester.tap(find.text('Terms of Use'));
+      await tester.pumpAndSettle();
+      expect(opened, [termsUrl]);
+      await tester.tap(find.text('Privacy'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PrivacyScreen), findsOne);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('Home'), findsOne);
     });
 
-    testWidgets('while the trial runs, and once it is over', (tester) async {
+    testWidgets('restores a subscription', (tester) async {
+      final store = PreparedShop([noTrial])..isOffline = true;
+      final app = await show(tester, const UnlockScreen(), store: store);
+      store.isOffline = false;
+      store.record = Subscription(endsAt: now.add(const Duration(days: 9)));
+      await tester.tap(find.text('Restore purchases'));
+      await tester.pumpAndSettle();
+      expect(app.access.level, AccessLevel.premium);
+      expect(find.textContaining('Your subscription is active'), findsOne);
+    });
+
+    testWidgets('says what became of a purchase', (tester) async {
+      final store = PreparedShop([ready])..outcome = BuyOutcome.pending;
+      final app = await show(tester, const UnlockScreen(), store: store);
+      await tester.tap(find.text(subscribe));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('needs approval first'), findsOne);
+      ScaffoldMessenger.of(tester.element(find.byType(UnlockScreen)))
+          .clearSnackBars();
+      await tester.pumpAndSettle();
+
+      store.outcome = BuyOutcome.cancelled;
+      await tester.tap(find.text(subscribe));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+
+      store.failure = const ShopException('The App Store did not answer.');
+      await tester.tap(find.text(subscribe));
+      await tester.pumpAndSettle();
+      expect(find.text('The App Store did not answer.'), findsOne);
+      expect(press(tester, subscribe), isNotNull);
+      expect(app.access.isOpen, isFalse);
+    });
+  });
+
+  group('a subscriber', () {
+    testWidgets('sees when the free days end and can cancel', (tester) async {
       final app = await show(
         tester,
         const UnlockScreen(),
-        before: (app) => app.shop.buy(ShopProduct.trial),
+        before: (app) => app.access.buy(),
       );
-      expect(find.text('7 free days left'), findsOne);
-      expect(find.text(r'Buy once for $9.99'), findsOne);
+      expect(
+        find.text(
+          'Everything is open and free until January 1, 2027. Then it costs '
+          r'$9.99 a month until you cancel. To pay nothing, cancel at least 24 '
+          'hours earlier.',
+        ),
+        findsOne,
+      );
       await shot(tester, '04_trial_running');
-      later(7);
-      app.state.access.timeIsUp();
+      await tester.tap(find.text('Manage subscription'));
       await tester.pumpAndSettle();
-      expect(find.text('Your 7 free days are over'), findsOne);
-      expect(find.text('Start the 7-day Trial'), findsNothing);
-      expect(find.text(r'Buy once for $9.99'), findsOne);
-      await shot(tester, '05_trial_over');
+      expect(app.access.willRenew, isFalse);
+      expect(find.textContaining('nothing will be charged'), findsOne);
+      later(7);
+      app.access.timeIsUp();
+      await tester.pumpAndSettle();
+      expect(find.text('Premium has ended'), findsOne);
+      expect(find.textContaining('You keep your 17 free verses'), findsOne);
     });
+
+    testWidgets('sees when it renews', (tester) async {
+      final end = DateTime(2027, 1, 25, 9);
+      final app = await show(
+        tester,
+        const UnlockScreen(),
+        saved: subscribedUntil(end),
+        store: PreparedShop([noTrial])..record = Subscription(endsAt: end),
+      );
+      expect(find.text('You have Premium'), findsOne);
+      expect(
+        find.text(
+          'Everything is open. Your subscription renews on January 25, 2027 '
+          r'for $9.99 a month.',
+        ),
+        findsOne,
+      );
+      await shot(tester, '06_premium');
+      await app.access.manage();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('open until January 25, 2027'), findsOne);
+    });
+
+    testWidgets('whose time is over can subscribe again', (tester) async {
+      final app = await show(
+        tester,
+        const UnlockScreen(),
+        saved: subscribedUntil(now, willRenew: false),
+        store: PreparedShop([noTrial]),
+      );
+      expect(find.text('Premium has ended'), findsOne);
+      expect(find.textContaining('7 days'), findsNothing);
+      await shot(tester, '05_ended');
+      await tester.tap(find.text(subscribe));
+      await tester.pumpAndSettle();
+      expect(app.access.isOpen, isTrue);
+    });
+
+    testWidgets('hears about a failed payment', (tester) async {
+      final app = await show(
+        tester,
+        const UnlockScreen(),
+        saved: subscribedUntil(now),
+        store: PreparedShop([noTrial]),
+      );
+      expect(find.textContaining('We could not check'), findsOne);
+      Future<void> change({DateTime? grace}) async {
+        await tester.runAsync(
+          () => app.shop.change(
+            Subscription(
+              endsAt: now,
+              needsPayment: true,
+              graceEndsAt: grace,
+              isOver: grace == null,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await change(grace: now.add(const Duration(days: 16)));
+      expect(find.textContaining('until January 10, 2027'), findsOne);
+      await change();
+      expect(find.text('Your payment didn’t go through'), findsOne);
+      expect(find.text('Manage subscription'), findsOne);
+      expect(find.text(subscribe), findsNothing);
+      await shot(tester, '15_payment_failed');
+    });
+
+    testWidgets('gets to Apple’s page if the sheet does not open', (
+      tester,
+    ) async {
+      final opened = watchAddresses();
+      await show(
+        tester,
+        const UnlockScreen(),
+        saved: subscribedUntil(now.add(const Duration(days: 9))),
+        store: _NoSheet(),
+      );
+      await tester.tap(find.text('Manage subscription'));
+      await tester.pumpAndSettle();
+      expect(opened, ['https://apps.apple.com/account/subscriptions']);
+    });
+
+    testWidgets('finds the way there from the settings', (tester) async {
+      final app = await show(tester, const SettingsScreen());
+      expect(find.text('All verses, both Bibles and more'), findsOne);
+      await tester.runAsync(app.access.buy);
+      await tester.pumpAndSettle();
+      expect(find.text('Free until January 1'), findsOne);
+      later(8);
+      await tester.runAsync(() async {
+        app.access.refresh();
+        await pumpEventQueue();
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Manage subscription'), findsOne);
+    });
+  });
+
+  testWidgets('dates follow the country', (tester) async {
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    expect(dayText(DateTime(2027, 1, 25)), 'January 25, 2027');
+    tester.platformDispatcher.localeTestValue = const Locale('en', 'GB');
+    expect(dayText(DateTime(2027, 1, 25)), '25 January 2027');
+    expect(dayText(DateTime(2027, 1, 25), withYear: false), '25 January');
   });
 
   testWidgets('a restore that ends after its page has gone is quiet', (
@@ -477,21 +742,21 @@ void main() {
   ) async {
     final store = SlowShop();
     await show(tester, const UnlockScreen(), store: store);
-    await tester.tap(find.text('Restore purchase'));
+    await tester.tap(find.text('Restore purchases'));
     // The whole app begins again as soon as everything opens.
     await tester.pumpWidget(const SizedBox());
-    store.answer.complete();
+    store.answer.complete(true);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 
   group('a missing price', () {
-    testWidgets('keeps the trial off until it arrives', (tester) async {
+    testWidgets('keeps the button away until it arrives', (tester) async {
       final store = PreparedShop([silent, silent, ready]);
       final app = await show(tester, feedWith(const OfferPage()), store: store);
       expect(find.text('The App Store did not answer'), findsOne);
       expect(find.textContaining('Your free verses stay open'), findsOne);
-      expect(find.text('Start the 7-day Trial'), findsNothing);
+      expect(find.textContaining('Subscribe'), findsNothing);
       expect(app.state.feed(allTopics), hasLength(10));
       await shot(tester, '07_no_answer');
 
@@ -502,8 +767,7 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       expect(find.text('Try again'), findsNothing);
-      expect(press(tester, 'Start the 7-day Trial'), isNotNull);
-      expect(find.text(r'Buy once for $9.99'), findsOne);
+      expect(press(tester, subscribe), isNotNull);
     });
 
     testWidgets('is asked for again by hand and on return', (tester) async {
@@ -511,10 +775,11 @@ void main() {
         for (var i = 0; i < 6; i++) notYet,
         silent,
         ready,
+        silent,
       ]);
       final app = await show(tester, const UnlockScreen(), store: store);
-      expect(find.text('The full app is not on sale yet'), findsOne);
-      expect(find.text('Not offered yet: trial_7day, full_unlock'), findsOne);
+      expect(find.text('Premium is not on sale yet'), findsOne);
+      expect(find.text('Not offered yet: premium_monthly'), findsOne);
       await shot(tester, '08_not_offered');
       await tester.pump(const Duration(seconds: 2));
       await tester.pump(const Duration(seconds: 5));
@@ -528,17 +793,23 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(store.asked, 6);
-      app.state.access.refresh();
+      app.access.refresh();
       await tester.pumpAndSettle();
       expect(find.text('The App Store did not answer'), findsOne);
-      app.state.access.refresh();
+      app.access.refresh();
       await tester.pumpAndSettle();
-      expect(find.text(r'Buy once for $9.99'), findsOne);
+      expect(find.text(subscribe), findsOne);
+      // Once it is there, it stays without internet.
+      app.access.refresh();
+      await tester.pumpAndSettle();
+      expect(find.text(subscribe), findsOne);
     });
 
-    testWidgets('shows both ways, switched off, while loading', (tester) async {
+    testWidgets('shows the page with the button off while loading', (
+      tester,
+    ) async {
       final app = await show(tester, const SizedBox());
-      app.state.access.prices.offer = null;
+      app.access.prices.offer = null;
       // Drawn before the first answer can arrive.
       await tester.pumpWidget(
         AppScope(
@@ -550,25 +821,11 @@ void main() {
           ),
         ),
       );
-      expect(press(tester, 'Start the 7-day Trial'), isNull);
-      expect(press(tester, 'Buy once'), isNull);
+      expect(press(tester, 'Subscribe'), isNull);
       expect(find.text('Getting the price…'), findsOne);
       await shot(tester, '09_loading');
       await tester.pumpAndSettle();
-      expect(press(tester, 'Start the 7-day Trial'), isNotNull);
-    });
-
-    testWidgets('of the trial alone still sells the app', (tester) async {
-      await show(
-        tester,
-        const UnlockScreen(),
-        store: PreparedShop([const Offer(price: r'$9.99'), ready]),
-      );
-      expect(find.text('Start the 7-day Trial'), findsNothing);
-      expect(press(tester, r'Buy once for $9.99'), isNotNull);
-      await tester.pump(const Duration(seconds: 2));
-      await tester.pumpAndSettle();
-      expect(press(tester, 'Start the 7-day Trial'), isNotNull);
+      expect(press(tester, subscribe), isNotNull);
     });
   });
 
@@ -630,7 +887,7 @@ void main() {
       expect(find.text('Genesis 1 is in the full app'), findsOne);
       expect(find.textContaining('In the beginning'), findsNothing);
       expect(app.state.readingPlace, (book: 'JHN', chapter: 14));
-      await tester.tap(find.text('Start the 7-day Trial'));
+      await tester.tap(find.text(subscribe));
       await tester.pumpAndSettle();
       expect(find.textContaining('In the beginning'), findsOne);
     });
@@ -658,7 +915,7 @@ void main() {
       }
     });
     await tester.pumpAndSettle();
-    await tester.tap(find.text('The full app'));
+    await tester.tap(find.text('Premium'));
     await tester.pumpAndSettle();
     expect(find.byType(UnlockScreen), findsOne);
   });

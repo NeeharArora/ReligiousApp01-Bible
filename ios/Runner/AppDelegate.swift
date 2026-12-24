@@ -62,7 +62,7 @@ enum SubscriptionStore {
         result(nil)
       case "manage":
         // Without a window there is nothing to show the sheet on.
-        guard let scene = scene else { throw StoreKitError.unknown }
+        guard let scene = currentScene else { throw StoreKitError.unknown }
         try await AppStore.showManageSubscriptions(in: scene)
         result(nil)
       default:
@@ -165,7 +165,7 @@ enum SubscriptionStore {
   private static func buy(_ id: String) async throws -> [String: Any]? {
     let products = try await Product.products(for: [id])
     guard let product = products.first else { throw Product.PurchaseError.productUnavailable }
-    guard let scene = scene else { throw StoreKitError.unknown }
+    guard let scene = currentScene else { throw StoreKitError.unknown }
     switch try await product.purchase(confirmIn: scene) {
     case .success(let verification):
       // Throws if Apple's signature is wrong.
@@ -182,7 +182,7 @@ enum SubscriptionStore {
   }
 
   /// The window that Apple's own sheets open on.
-  private static var scene: UIWindowScene? {
+  private static var currentScene: UIWindowScene? {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
   }

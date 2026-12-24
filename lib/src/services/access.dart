@@ -139,6 +139,7 @@ class Access extends ChangeNotifier {
   Future<BuyOutcome> buy() async {
     final (:outcome, :subscription) = await shop.buy();
     if (subscription != null) await _keep(subscription);
+    if (outcome == BuyOutcome.bought) unawaited(_check());
     return outcome;
   }
 

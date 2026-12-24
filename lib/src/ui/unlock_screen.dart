@@ -191,7 +191,7 @@ class _OfferState extends State<_Offer> {
               ),
               const SizedBox(height: 10),
               Text(_story(access)),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               // While Apple keeps trying to take the payment, the way back is
               // the payment method and not a new subscription.
               if (access.isOpen || access.needsPayment)
@@ -251,8 +251,7 @@ class _OfferState extends State<_Offer> {
     return switch ((access.level, access.willRenew)) {
       (AccessLevel.trial, true) =>
         'Everything is open and free until $date. Then it costs $price until '
-            'you cancel. To pay nothing, cancel at least 24 hours before that '
-            'day.',
+            'you cancel. To pay nothing, cancel at least 24 hours earlier.',
       (AccessLevel.trial, false) =>
         'Everything is open and free until $date. You have cancelled, so '
             'nothing will be charged. After that you keep your free verses.',
@@ -283,7 +282,7 @@ class _OfferState extends State<_Offer> {
     final often = offer?.period.often;
     return [
       _Included(hasName: _headline(access) != premiumName),
-      const SizedBox(height: 18),
+      const SizedBox(height: 16),
       _Large(
         price == null ? 'Getting the price…' : cost,
         size: price == null ? 22 : 34,
