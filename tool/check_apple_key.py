@@ -108,6 +108,17 @@ def show_status(app, pass_):
     for build in ask(f'builds?filter[app]={app}&sort=-uploadedDate&limit=5', pass_):
         a = build['attributes']
         print('BUILD', a['version'], a['processingState'], 'expired' if a['expired'] else 'usable', a['uploadedDate'])
+        icon = a.get('iconAssetToken') or {}
+        print('BUILD icon:', icon and [icon.get('width'), icon.get('height'), icon.get('templateUrl')])
+    for version in ask(f'apps/{app}/appStoreVersions?limit=5', pass_):
+        a = version['attributes']
+        print('BUILD for the store:', a['versionString'], a.get('appVersionState'))
+    for group in ask(f'apps/{app}/subscriptionGroups', pass_):
+        for item in ask(f"subscriptionGroups/{group['id']}/subscriptions", pass_):
+            a = item['attributes']
+            print('PURCHASE', a['productId'], a.get('subscriptionPeriod'), a.get('state'))
+            images = ask(f"subscriptions/{item['id']}/images", pass_, missing=[])
+            print('  images:', len(images or []))
     for upload in ask(f'apps/{app}/buildUploads', pass_):
         a = upload['attributes']
         state = a.get('state') or {}
