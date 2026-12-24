@@ -137,6 +137,36 @@ void main() {
     expect(onScreen(tester), feed[1]);
   });
 
+  phoneTest('quick swipes turn one page each', (tester) async {
+    final app = await open(tester, saved: bought);
+    final feed = app.state.feed(allTopics);
+    for (final (by, page) in [(-60.0, 6), (120.0, 0), (-350.0, 6)]) {
+      for (var i = 0; i < 6; i++) {
+        await tester.flingFrom(const Offset(180, 450), Offset(0, by), 2500);
+        for (var frame = 0; frame < 6; frame++) {
+          await tester.pump(const Duration(milliseconds: 8));
+        }
+      }
+      await tester.pumpAndSettle();
+      expect(feed.indexOf(onScreen(tester)), page, reason: '$by');
+    }
+
+    // A long swipe is still one page, and turning back halfway is none.
+    await tester.flingFrom(const Offset(180, 830), const Offset(0, -720), 8000);
+    await tester.pumpAndSettle();
+    expect(feed.indexOf(onScreen(tester)), 7);
+    final finger = await tester.startGesture(const Offset(180, 600));
+    for (final (i, by) in [-40.0, -160.0, 20.0, 20.0, 20.0, 20.0].indexed) {
+      await finger.moveBy(
+        Offset(0, by),
+        timeStamp: Duration(milliseconds: 10 * i),
+      );
+    }
+    await finger.up(timeStamp: const Duration(milliseconds: 60));
+    await tester.pumpAndSettle();
+    expect(feed.indexOf(onScreen(tester)), 7);
+  });
+
   phoneTest('a swipe to the side changes the topic', (tester) async {
     final app = await open(tester, saved: bought);
     await swipe(tester, const Offset(-250, 0));
@@ -167,6 +197,14 @@ void main() {
     expect(app.state.isSaved(feed[1].id), isTrue);
     await shot(tester, '04_saved_message');
     expect(find.byTooltip('Remove from saved').hitTestable(), findsOne);
+    // The message is not in the way of the next swipe.
+    final message = find.text('Saved. Find it in the menu.');
+    await tester.fling(message, up, 1200);
+    await tester.pumpAndSettle();
+    expect(onScreen(tester), feed[2]);
+    await tester.fling(message, down, 1200);
+    await tester.pumpAndSettle();
+    expect(onScreen(tester), feed[1]);
     await tester.runAsync(() => app.state.setBible(bibleInfo('bsb')));
     await tester.pumpAndSettle();
     expect(onScreen(tester), feed[1]);
@@ -276,6 +314,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(onScreen(tester), feed[3]);
     expect(tester.takeException(), isNull);
+    // The app was left in the middle of a swipe to the side.
+    await tester.flingFrom(const Offset(300, 400), const Offset(-200, 0), 1200);
+    await tester.pump(const Duration(milliseconds: 16));
+    app.widgets.opened.add(feed[5].id);
+    await tester.pumpAndSettle();
+    expect(onScreen(tester), feed[5]);
+  });
+
+  phoneTest('a new day begins under an open screen', (tester) async {
+    final app = await open(tester);
+    await goToTab(tester, 'Hope');
+    await tester.tap(find.text('Tap to read more').hitTestable());
+    await tester.pumpAndSettle();
+    now = DateTime(2026, 12, 26, 8);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.byType(BibleScreen), findsOne);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(onScreen(tester), app.state.dailyVerse);
+    expect(app.state.dailyVerse.freeRank, 10);
   });
 
   phoneTest('sharing sends the verse, its place and its Bible', (tester) async {
@@ -389,6 +449,13 @@ void main() {
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
     expect(app.state.isSaved('PSA-23-1'), isTrue);
+    // The message goes away by itself.
+    await tester.tap(find.byTooltip('Remove from saved').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Undo'), findsOne);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Undo'), findsNothing);
     // Genesis 1:1 has no page of its own, so it opens in its chapter.
     await tester.tap(find.text('Genesis 1:1'));
     await tester.pumpAndSettle();
@@ -570,7 +637,7 @@ void main() {
 
   phoneTest('with reduced motion the tabs change at once', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(disableAnimations: true);
+        const FakeAccessibilityFeatures(reduceMotion: true);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     await open(tester);
     await tester.tap(find.widgetWithText(Tab, 'Hope'));

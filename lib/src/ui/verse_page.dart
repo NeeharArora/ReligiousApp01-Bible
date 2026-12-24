@@ -250,6 +250,7 @@ class _Buttons extends StatelessWidget {
                 above: MediaQuery.textScalerOf(context)
                     .clamp(maxScaleFactor: 1.6)
                     .scale(58),
+                pages: Scrollable.maybeOf(context, axis: Axis.vertical),
               );
             },
           ),
