@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart';
 
@@ -27,6 +28,33 @@ class ShopException implements Exception {
   String toString() => message;
 }
 
+/// Why the full app can't be bought right now.
+enum OfferProblem {
+  /// The App Store didn't answer, mostly for want of internet.
+  noAnswer,
+
+  /// The App Store answered, but doesn't sell the full app here (yet).
+  notOffered,
+
+  /// Screen Time or a manager has turned purchases off on this iPhone.
+  notAllowed,
+}
+
+/// What the App Store offers at the moment.
+class Offer {
+  const Offer({this.price, this.hasTrial = false, this.problem, this.detail});
+
+  /// The one-time price in the person's own currency.
+  final String? price;
+  final bool hasTrial;
+  final OfferProblem? problem;
+
+  /// The technical reason in a few words, to pass on to us.
+  final String? detail;
+
+  bool get isComplete => price != null && hasTrial && problem == null;
+}
+
 abstract class Shop {
   Future<void> Function(ShopPurchase purchase)? onPurchase;
 
@@ -41,8 +69,8 @@ abstract class Shop {
 
   Future<void> start();
 
-  /// The unlock price in the person's own currency, or null if unknown.
-  Future<String?> unlockPrice();
+  /// Asks the store what it offers. A problem is part of the answer.
+  Future<Offer> offer();
 
   Future<void> buy(ShopProduct product);
 
@@ -124,26 +152,66 @@ class AppStoreShop extends Shop {
     }
   }
 
-  Future<ProductDetails?> _find(ShopProduct product) async {
-    if (!_details.containsKey(product.id)) {
-      if (!await _store.isAvailable()) return null;
-      final response = await _store.queryProductDetails({
-        for (final p in ShopProduct.values) p.id,
-      });
-      for (final d in response.productDetails) {
-        _details[d.id] = d;
-      }
+  /// What the plugin reports when Apple answers without any product. The
+  /// other error, `storekit2_products_error`, means that asking failed.
+  static const _emptyAnswer = 'storekit_no_response';
+
+  @override
+  Future<Offer> offer() async {
+    try {
+      final allowed = await _store.isAvailable();
+      final missing = await _loadDetails().timeout(const Duration(seconds: 20));
+      return Offer(
+        price: _details[ShopProduct.unlock.id]?.price,
+        hasTrial: _details.containsKey(ShopProduct.trial.id),
+        problem: !allowed
+            ? OfferProblem.notAllowed
+            : missing.contains(ShopProduct.unlock)
+            ? OfferProblem.notOffered
+            : null,
+        detail: missing.isEmpty
+            ? null
+            : 'Not offered yet: ${missing.map((p) => p.id).join(', ')}',
+      );
+    } on TimeoutException {
+      return const Offer(
+        problem: OfferProblem.noAnswer,
+        detail: 'No answer in 20 seconds',
+      );
+    } on PlatformException catch (e) {
+      return Offer(
+        problem: OfferProblem.noAnswer,
+        detail: [e.code, ?e.message].join(': '),
+      );
     }
-    return _details[product.id];
+  }
+
+  /// Asks Apple for both products at once and returns those it doesn't offer.
+  /// Each arrives by itself, so a missing one doesn't hold up the other.
+  Future<List<ShopProduct>> _loadDetails() async {
+    List<ShopProduct> missing() => [
+      for (final p in ShopProduct.values)
+        if (!_details.containsKey(p.id)) p,
+    ];
+    if (missing().isEmpty) return const [];
+    final response = await _store.queryProductDetails({
+      for (final p in ShopProduct.values) p.id,
+    });
+    for (final d in response.productDetails) {
+      _details[d.id] = d;
+    }
+    // The plugin returns a failure instead of throwing it.
+    final error = response.error;
+    if (error != null && error.code != _emptyAnswer) {
+      throw PlatformException(code: error.code, message: error.message);
+    }
+    return missing();
   }
 
   @override
-  Future<String?> unlockPrice() async =>
-      (await _find(ShopProduct.unlock))?.price;
-
-  @override
   Future<void> buy(ShopProduct product) async {
-    final details = await _find(product);
+    if (!_details.containsKey(product.id)) await offer();
+    final details = _details[product.id];
     if (details == null) {
       throw const ShopException(
         'The App Store is not available right now. Please try again later.',
@@ -154,8 +222,13 @@ class AppStoreShop extends Shop {
     );
   }
 
+  /// Brings the phone's list of purchases up to date, for which Apple may ask
+  /// for the password, and then reads it.
   @override
-  Future<void> restore() => _store.restorePurchases();
+  Future<void> restore() async {
+    await AppStore().sync();
+    await check();
+  }
 
   @override
   Future<void> check() async {
@@ -202,8 +275,10 @@ class SimulatedShop extends Shop {
   Future<void> start() async {}
 
   @override
-  Future<String?> unlockPrice() async =>
-      _shownPrice == '' ? 'Test price' : _shownPrice;
+  Future<Offer> offer() async => const Offer(
+    price: _shownPrice == '' ? r'$9.99' : _shownPrice,
+    hasTrial: true,
+  );
 
   @override
   Future<void> buy(ShopProduct product) async {

@@ -36,7 +36,12 @@ class WidgetGuideScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final theme = AppScope.of(context).theme;
+    final state = AppScope.of(context);
+    final theme = state.theme;
+    final about = state.access.isOpen
+        ? 'You can add more than one widget and give each its own topic.'
+        : 'The widget shows your newest free verse, a new one each day. '
+              'Choosing a topic, or more verses a day, is in the full app.';
     Widget steps(String title, List<(String, String)> steps, int first) => Tile(
       title: title,
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
@@ -60,8 +65,8 @@ class WidgetGuideScreen extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Text(
-            'You can add more than one widget and give each its own topic. If '
-            'your Home Screen icons are tinted, iPhone replaces the widget '
+            '$about '
+            'If your Home Screen icons are tinted, iPhone replaces the widget '
             'colors with your tint.',
             style: text.bodyMedium,
           ),

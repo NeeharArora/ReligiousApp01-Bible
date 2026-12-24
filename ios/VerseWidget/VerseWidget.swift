@@ -100,6 +100,8 @@ struct WidgetVerse: Decodable {
   let topic: String
   let web: String
   let bsb: String
+  /// The place in the order in which verses open for free.
+  let free: Int
 
   static let all: [WidgetVerse] = {
     guard let url = Bundle.main.url(forResource: "verses", withExtension: "json"),
@@ -110,24 +112,24 @@ struct WidgetVerse: Decodable {
   }()
 }
 
-/// The choices the app shares with the widget.
+/// What the app shares with the widget.
 struct SharedChoices {
   let bible: String
   let bibleLabel: String
   let topic: String
   let theme: String
-  /// Before the trial, only the app's verse of the day is shown.
-  let dailyOnly: Bool
-  /// When the trial ends. `distantFuture` means the app does not lock.
+  /// Until then the person's own choices count. Before the trial this is
+  /// `distantPast`, and after the purchase it is `distantFuture`.
   let openUntil: Date
+  /// The day the app was first opened. Missing until then.
+  let firstDay: Int?
+  /// The highest number of free verses so far.
+  let freeCount: Int
   /// Texts by verse id, when the app uses a downloaded Bible.
   let texts: [String: String]
 
   static func load() -> SharedChoices {
     let store = UserDefaults(suiteName: appGroup)
-    // "daily" before the trial, "always" once bought, or the trial's last second.
-    let until = store?.string(forKey: "open_until") ?? "daily"
-    let openUntil = TimeInterval(until).map { Date(timeIntervalSince1970: $0) } ?? .distantFuture
     let texts = store?.string(forKey: "texts")
       .flatMap { try? JSONDecoder().decode([String: String].self, from: Data($0.utf8)) }
     return SharedChoices(
@@ -135,9 +137,17 @@ struct SharedChoices {
       bibleLabel: store?.string(forKey: "bible_label") ?? "WEB",
       topic: store?.string(forKey: "topic") ?? "all",
       theme: store?.string(forKey: "theme") ?? "mixed",
-      dailyOnly: until == "daily",
-      openUntil: openUntil,
+      openUntil: end(store?.string(forKey: "open_until")),
+      firstDay: store?.object(forKey: "first_day") as? Int,
+      freeCount: store?.object(forKey: "free_count") as? Int ?? VersePicker.freeAtStart,
       texts: texts ?? [:])
+  }
+
+  /// "daily" before the trial, "always" once bought, or the trial's last second.
+  private static func end(_ value: String?) -> Date {
+    if value == "always" { return .distantFuture }
+    guard let value, let seconds = TimeInterval(value) else { return .distantPast }
+    return Date(timeIntervalSince1970: seconds)
   }
 }
 
@@ -152,20 +162,15 @@ struct VerseEntry: TimelineEntry {
   /// Opens this verse in the app. The plugin only reads links with `homeWidget`.
   var link: URL? { URL(string: "verseapp://verse?id=\(id)&homeWidget") }
 
-  /// Shown when the app is locked. It never mentions payment, because App
-  /// Store rule 4.4 forbids that in widgets.
-  static func closed(at date: Date, theme: WidgetTheme) -> VerseEntry {
-    VerseEntry(
-      date: date, id: "", text: "Open the app to read today’s verse.", reference: "", bible: "",
-      theme: theme)
-  }
-
   static let sample = VerseEntry(
     date: .now, id: "PSA-23-1", text: "The LORD is my shepherd; I shall lack nothing.",
     reference: "Psalm 23:1", bible: "WEB", theme: .sample)
 }
 
 enum VersePicker {
+  /// The same number as in content.dart.
+  static let freeAtStart = 10
+
   /// The number of days since 1970 on the person's own calendar.
   static func localDay(_ date: Date, calendar: Calendar) -> Int {
     localHour(date, calendar: calendar) / 24
@@ -176,25 +181,42 @@ enum VersePicker {
     return Int(floor((date.timeIntervalSince1970 + Double(offset)) / 3600))
   }
 
+  /// The same rule as `dailyIndex` in content.dart. Change both together.
+  static func turnIndex(_ turn: Int, _ length: Int) -> Int {
+    (turn * 37) % length
+  }
+
+  /// The newest free verse. The same rule as `dailyVerse` in app_state.dart,
+  /// where the rank also chooses the color. Change both together.
+  static func freeVerse(on day: Int, shared: SharedChoices, verses: [WidgetVerse]) -> WidgetVerse {
+    let days = max(0, day - (shared.firstDay ?? day))
+    let opened = max(shared.freeCount, freeAtStart + days)
+    if opened > verses.count { return verses[turnIndex(day, verses.count)] }
+    let rank = opened == freeAtStart ? 0 : opened - 1
+    return verses.first { $0.free == rank } ?? verses[0]
+  }
+
   static func entry(
     at date: Date, intent: VerseWidgetIntent, shared: SharedChoices, calendar: Calendar = .current
   ) -> VerseEntry {
     let verses = WidgetVerse.all
     guard !verses.isEmpty else { return .sample }
     let color = intent.color == .app ? shared.theme : intent.color.rawValue
-    guard date < shared.openUntil else {
-      return .closed(at: date, theme: .named(color, position: 0))
-    }
 
-    let ownTopic = intent.topic == .app ? shared.topic : intent.topic.rawValue
-    let topic = shared.dailyOnly ? "all" : ownTopic
-    let matching = topic == "all" ? [] : verses.filter { $0.topic == topic }
-    let pool = matching.isEmpty ? verses : matching
-    let hours = shared.dailyOnly ? 24 : intent.pace.hours
-    let turn = localHour(date, calendar: calendar) / hours
-    // The same rule as `dailyIndex` in content.dart. Change both together.
-    let position = (turn * 37) % pool.count
-    let verse = pool[position]
+    let verse: WidgetVerse
+    let position: Int
+    if date < shared.openUntil {
+      let topic = intent.topic == .app ? shared.topic : intent.topic.rawValue
+      let matching = topic == "all" ? [] : verses.filter { $0.topic == topic }
+      let pool = matching.isEmpty ? verses : matching
+      position = turnIndex(
+        turn(date, intent: intent, shared: shared, calendar: calendar), pool.count)
+      verse = pool[position]
+    } else {
+      verse = freeVerse(
+        on: localDay(date, calendar: calendar), shared: shared, verses: verses)
+      position = verse.free
+    }
 
     let bible = intent.bible == .app ? shared.bible : intent.bible.rawValue
     let text: String
@@ -211,20 +233,33 @@ enum VersePicker {
       theme: .named(color, position: position))
   }
 
+  /// Counts up each time the verse changes: at the chosen pace while everything
+  /// is open, and otherwise once a day.
+  static func turn(
+    _ date: Date, intent: VerseWidgetIntent, shared: SharedChoices, calendar: Calendar
+  ) -> Int {
+    let hours = date < shared.openUntil ? intent.pace.hours : 24
+    return localHour(date, calendar: calendar) / hours
+  }
+
   /// When the widget should next change: each turn, and when the trial ends.
   static func dates(
     from now: Date, intent: VerseWidgetIntent, shared: SharedChoices, calendar: Calendar = .current
   ) -> [Date] {
-    var dates = [now]
-    let hours = shared.dailyOnly ? 24 : intent.pace.hours
     let end = calendar.date(byAdding: .day, value: 2, to: now) ?? now
+    var dates: Set<Date> = [now]
+    if shared.openUntil > now && shared.openUntil < end { dates.insert(shared.openUntil) }
+    var last = turn(now, intent: intent, shared: shared, calendar: calendar)
     var next = calendar.nextDate(
       after: now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime)
-    while let hour = next, hour < min(end, shared.openUntil) {
-      if localHour(hour, calendar: calendar) % hours == 0 { dates.append(hour) }
+    while let hour = next, hour < end {
+      // Compared with the hour before, because midnight can be missing on the
+      // day the clocks change.
+      let this = turn(hour, intent: intent, shared: shared, calendar: calendar)
+      if this != last { dates.insert(hour) }
+      last = this
       next = calendar.date(byAdding: .hour, value: 1, to: hour)
     }
-    if shared.openUntil > now && shared.openUntil < end { dates.append(shared.openUntil) }
     return dates.sorted()
   }
 }
@@ -240,8 +275,7 @@ struct VerseProvider: AppIntentTimelineProvider {
     let shared = SharedChoices.load()
     let entries = VersePicker.dates(from: .now, intent: intent, shared: shared)
       .map { VersePicker.entry(at: $0, intent: intent, shared: shared) }
-    // A locked widget stays as it is. The app reloads it after a purchase.
-    return Timeline(entries: entries, policy: shared.openUntil > .now ? .atEnd : .never)
+    return Timeline(entries: entries, policy: .atEnd)
   }
 }
 
@@ -324,7 +358,7 @@ struct VerseWidgetView: View {
         .multilineTextAlignment(.leading)
         .minimumScaleFactor(0.5)
       Spacer(minLength: 0)
-      Text(family == .systemSmall || entry.bible.isEmpty ? entry.reference : "\(entry.reference) · \(entry.bible)")
+      Text(family == .systemSmall ? entry.reference : "\(entry.reference) · \(entry.bible)")
         .font(.system(size: family == .systemLarge ? 17 : 12, weight: .semibold))
         .foregroundStyle(entry.theme.accent)
         // On a tinted Home Screen the reference takes the person's tint.

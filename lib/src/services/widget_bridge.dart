@@ -17,6 +17,8 @@ class WidgetSnapshot {
     required this.topic,
     required this.dailyOnly,
     required this.openUntil,
+    required this.firstDay,
+    required this.freeCount,
     this.downloadedTexts,
   });
 
@@ -25,11 +27,16 @@ class WidgetSnapshot {
   final String theme;
   final String topic;
 
-  /// Before the trial, the widget shows only the app's verse of the day.
+  /// Before the trial, the widget shows only the newest free verse.
   final bool dailyOnly;
 
-  /// When the trial ends. Null means it never ends.
+  /// When the trial ends and the newest free verse returns. Null means never.
   final DateTime? openUntil;
+
+  /// The day (since 1970) and the number that the widget counts the free
+  /// verses from, so that it moves on when the app isn't opened.
+  final int firstDay;
+  final int freeCount;
 
   /// Verse texts by id, for a Bible that is not built into the widget.
   final Map<String, String>? downloadedTexts;
@@ -56,7 +63,7 @@ class HomeScreenWidgetBridge implements WidgetBridge {
     try {
       await _publish(state);
     } on PlatformException catch (e) {
-      // Without a shared App Group the widget still shows its daily verse.
+      // Without a shared App Group the widget still shows a verse.
       debugPrint('Widget not updated: $e');
     }
   }
@@ -78,6 +85,8 @@ class HomeScreenWidgetBridge implements WidgetBridge {
             ? 'always'
             : '${until.millisecondsSinceEpoch ~/ 1000}',
       ),
+      HomeWidget.saveWidgetData('first_day', state.firstDay),
+      HomeWidget.saveWidgetData('free_count', state.freeCount),
       HomeWidget.saveWidgetData<String>(
         'texts',
         texts == null ? null : jsonEncode(texts),

@@ -52,11 +52,9 @@ class AppState extends ChangeNotifier {
     Verse v, {
     String topic = allTopics,
   }) {
-    final position = topic != allTopics
+    final position = access.isOpen
         ? _inTopic(topic).indexOf(v)
-        : access.isOpen
-        ? verses.indexOf(v)
-        : v.freeRank;
+        : _byRank(topic).indexOf(v);
     return (
       theme: themeAt(color, position),
       motif: Motif.values[position % Motif.values.length],
@@ -72,12 +70,40 @@ class AppState extends ChangeNotifier {
   }
 
   /// How many verses are free today: ten on the first day, then one more
-  /// every day. They stay free, also after the trial.
-  int get freeCount => min(verses.length, freeAtStart + _daysSinceFirstOpen);
+  /// every day. They stay free, also after the trial or a refund.
+  int get freeCount => min(verses.length, _opened);
 
-  int get _daysSinceFirstOpen {
+  /// The free verses since the first day, also counting on after the last one.
+  /// The highest number is kept, so a clock that is set back takes nothing away.
+  int get _opened => max(
+    _prefs.getInt('free_count') ?? freeAtStart,
+    freeAtStart + max(0, dayNumber(_clock()) - _firstDay),
+  );
+
+  /// The day the app was first opened. After a new installation, the day the
+  /// trial started is still known and counts instead.
+  int get _firstDay {
+    final today = dayNumber(_clock());
+    final trial = access.trialStartedAt;
+    return min(
+      _prefs.getInt('first_day') ?? today,
+      trial == null ? today : dayNumber(trial),
+    );
+  }
+
+  /// Keeps the first day and the number of free verses.
+  Future<void> _countFreeVerses() async {
+    final today = dayNumber(_clock());
     final first = _prefs.getInt('first_day');
-    return first == null ? 0 : max(0, dayNumber(_clock()) - first);
+    // Traveling moves the date back by one day at most. If the first day lies
+    // further ahead, the clock was wrong then, and counting starts today.
+    if (first == null || first > today + 1) {
+      await _prefs.setInt('first_day', today);
+    }
+    final opened = _opened;
+    if (opened != _prefs.getInt('free_count')) {
+      await _prefs.setInt('free_count', opened);
+    }
   }
 
   /// Whether a verse may be read now, with its explanation.
@@ -89,11 +115,14 @@ class AppState extends ChangeNotifier {
       access.isOpen ||
       verses.any((v) => v.book == book && v.chapter == chapter && canOpen(v));
 
-  /// Today's verse, the same as in the widget. Before everything is open, it
-  /// is the verse that became free last.
+  /// Today's verse. Before everything is open, it is the verse that became
+  /// free last. `VerseWidget.swift` has the same rule. Change both together.
   Verse get dailyVerse {
-    if (access.isOpen) return verses[dailyIndex(_clock(), verses.length)];
-    final rank = freeCount == freeAtStart ? 0 : freeCount - 1;
+    final opened = _opened;
+    if (access.isOpen || opened > verses.length) {
+      return verses[dailyIndex(_clock(), verses.length)];
+    }
+    final rank = opened == freeAtStart ? 0 : opened - 1;
     return verses.firstWhere((v) => v.freeRank == rank);
   }
 
@@ -101,21 +130,20 @@ class AppState extends ChangeNotifier {
       ? verses
       : verses.where((v) => v.topic == topic).toList();
 
+  /// A topic's verses in the order in which they become free.
+  List<Verse> _byRank(String topic) =>
+      [..._inTopic(topic)]..sort((a, b) => a.freeRank - b.freeRank);
+
   /// The verses to swipe through in a topic, or in all of them: today's verse
-  /// first, then the rest. Holds only free verses until everything is open.
+  /// first, then the rest. Holds only free verses until everything is open:
+  /// in their prepared order on the first day, and later the newest first.
   List<Verse> feed(String topic) {
-    final daily = dailyVerse;
+    var pool = _inTopic(topic);
     if (!access.isOpen) {
-      final free = _inTopic(topic).where(canOpen).toList()
-        ..sort((a, b) => a.freeRank - b.freeRank);
-      return [
-        if (free.contains(daily)) daily,
-        ...free.where((v) => v != daily),
-      ];
+      pool = _byRank(topic).where(canOpen).toList();
+      if (freeCount > freeAtStart) pool = pool.reversed.toList();
     }
-    final pool = _inTopic(topic);
-    final start = pool.indexOf(daily);
-    if (start < 0) return pool;
+    final start = max(0, pool.indexOf(dailyVerse));
     return [...pool.skip(start), ...pool.take(start)];
   }
 
@@ -179,21 +207,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The chapter that was open last.
+  /// The chapter that was open last. If it isn't readable now, the chapter of
+  /// today's verse.
   ({String book, int chapter}) get readingPlace {
     final place = VersePlace.tryParse('${_prefs.getString('reading')}-1');
-    return place == null
-        ? (book: 'JHN', chapter: 1)
-        : (book: place.book, chapter: place.chapter);
+    final (book, chapter) = place == null
+        ? ('JHN', 1)
+        : (place.book, place.chapter);
+    if (canReadChapter(book, chapter)) return (book: book, chapter: chapter);
+    final daily = dailyVerse;
+    return (book: daily.book, chapter: daily.chapter);
   }
 
   Future<void> setReadingPlace(String book, int chapter) =>
       _prefs.setString('reading', '$book-$chapter');
 
   Future<void> start() async {
-    if (!_prefs.containsKey('first_day')) {
-      await _prefs.setInt('first_day', dayNumber(_clock()));
-    }
     await setBible(bible);
   }
 
@@ -265,20 +294,22 @@ class AppState extends ChangeNotifier {
     unawaited(_publish());
   }
 
-  Future<void> _publish() => widgets.publish(
-    WidgetSnapshot(
-      bible: bible.id,
-      bibleLabel: bible.abbreviation,
-      theme: color,
-      topic: topic,
-      dailyOnly: access.level == AccessLevel.notStarted,
-      openUntil: access.level == AccessLevel.unlocked
-          ? null
-          : access.trialEndsAt,
-      downloadedTexts: bible.isBuiltIn
-          ? null
-          : {for (final v in verses) v.id: textOf(v).text},
-    ),
+  Future<void> _publish() async {
+    await Future.wait([widgets.publish(_snapshot()), _countFreeVerses()]);
+  }
+
+  WidgetSnapshot _snapshot() => WidgetSnapshot(
+    bible: bible.id,
+    bibleLabel: bible.abbreviation,
+    theme: color,
+    topic: topic,
+    dailyOnly: access.level == AccessLevel.notStarted,
+    openUntil: access.level == AccessLevel.unlocked ? null : access.trialEndsAt,
+    firstDay: _firstDay,
+    freeCount: _opened,
+    downloadedTexts: bible.isBuiltIn
+        ? null
+        : {for (final v in verses) v.id: textOf(v).text},
   );
 
   @override

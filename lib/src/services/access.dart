@@ -3,19 +3,20 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'price_loader.dart';
 import 'shop.dart';
 import 'trial_memory.dart';
 
 const trialLength = Duration(days: 7);
 
 enum AccessLevel {
-  /// The trial has not been accepted yet. Only today's verse is open.
+  /// The trial has not been accepted yet. The free verses are open.
   notStarted,
 
   /// The 7 free days are running and everything is open.
   trial,
 
-  /// The free days are over and the app is locked.
+  /// The trial is over and the app is back to the free verses.
   ended,
 
   /// The one-time fee has been paid.
@@ -23,7 +24,8 @@ enum AccessLevel {
 }
 
 /// Decides what is open, from what Apple's store reports: everything for 7 days
-/// once the free trial is accepted, and for good once the fee is paid.
+/// once the free trial is accepted, and for good once the fee is paid. The free
+/// verses stay open in any case, see `AppState.freeCount`.
 class Access extends ChangeNotifier {
   Access(this._prefs, this.shop, this._memory, {DateTime Function()? clock})
     : _clock = clock ?? DateTime.now {
@@ -39,11 +41,17 @@ class Access extends ChangeNotifier {
   final TrialMemory _memory;
   final DateTime Function() _clock;
 
-  DateTime? get trialEndsAt {
+  /// The price and what else the store offers, for every purchase screen.
+  late final prices = PriceLoader(shop);
+
+  DateTime? get trialStartedAt {
     final started = _prefs.getInt(_trialKey);
-    if (started == null) return null;
-    return DateTime.fromMillisecondsSinceEpoch(started).add(trialLength);
+    return started == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(started);
   }
+
+  DateTime? get trialEndsAt => trialStartedAt?.add(trialLength);
 
   AccessLevel get level {
     if (_prefs.getBool(_unlockedKey) ?? false) return AccessLevel.unlocked;
@@ -55,7 +63,7 @@ class Access extends ChangeNotifier {
   bool get isOpen =>
       level == AccessLevel.trial || level == AccessLevel.unlocked;
 
-  /// Until the app locks, while the trial is running.
+  /// Until only the free verses are open again, while the trial is running.
   Duration? get trialTimeLeft =>
       level == AccessLevel.trial ? trialEndsAt!.difference(_clock()) : null;
 
@@ -86,6 +94,7 @@ class Access extends ChangeNotifier {
   void refresh() {
     notifyListeners();
     unawaited(shop.check());
+    unawaited(prices.refresh());
   }
 
   /// Called when the free days run out while the app is open.

@@ -1,13 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../data/content.dart';
 import '../services/access.dart';
 import 'bible_list.dart';
-import 'card_theme.dart';
 import 'help_screen.dart';
 import 'modules.dart';
 import 'unlock_screen.dart';
-import 'verse_card.dart';
 import 'widget_guide_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -17,9 +16,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final access = state.access;
-    void chooseColor(String id) => access.isOpen
-        ? state.setColor(id)
-        : openScreen(context, const UnlockScreen());
+    final days = access.trialDaysLeft;
     return AppPage(
       title: 'Settings',
       children: [
@@ -28,30 +25,6 @@ class SettingsScreen extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(4, 6, 4, 8),
           child: BibleList(),
         ),
-        Tile(
-          title: 'Card colors',
-          padding: const EdgeInsets.fromLTRB(0, 10, 0, 10),
-          child: PalettePicker(chosen: state.color, onChosen: chooseColor),
-        ),
-        Tile(
-          title: 'Or one color',
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ColorPicker(chosen: state.color, onChosen: chooseColor),
-              for (final t in verseCardThemes)
-                if (t.id == state.color)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
-                    child: Text(
-                      '${t.name}, for ${t.meaning}',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ),
-            ],
-          ),
-        ),
         LinkTile(
           icon: Icons.widgets_rounded,
           label: 'Add the verse widget',
@@ -59,13 +32,18 @@ class SettingsScreen extends StatelessWidget {
           onTap: () => openScreen(context, const WidgetGuideScreen()),
         ),
         LinkTile(
-          icon: Icons.lock_open_rounded,
+          icon: Icons.all_inclusive_rounded,
           label: switch (access.level) {
-            AccessLevel.notStarted => 'Free for 7 days',
-            AccessLevel.unlocked => 'Everything unlocked',
-            _ => 'Free days left: ${access.trialDaysLeft}',
+            AccessLevel.unlocked => 'Everything is open',
+            AccessLevel.trial =>
+              days == 1 ? '1 free day left' : '$days free days left',
+            _ => 'The full app',
           },
-          detail: 'Trial, purchase and restore',
+          detail: switch (access.level) {
+            AccessLevel.notStarted => 'Free 7-day Trial, price and restore',
+            AccessLevel.unlocked => 'You have the full app',
+            _ => 'Price and restore',
+          },
           onTap: () => openScreen(context, const UnlockScreen()),
         ),
         if (HelpScreen.isReady)
@@ -111,9 +89,9 @@ class PrivacyScreen extends StatelessWidget {
 const privacyPolicy = [
   (
     'What stays on your iPhone',
-    'Your choices, your saved verses, the chapter you read last and the date '
-        'your free trial started are kept only on your iPhone. We never '
-        'receive them.',
+    'Your choices, your saved verses, the chapter you read last, the day you '
+        'first opened the app and the date your free trial started are kept '
+        'only on your iPhone. We never receive them.',
   ),
   (
     'Purchases',
@@ -157,12 +135,12 @@ class SourcesScreen extends StatelessWidget {
           'Bibles',
           'The World English Bible and the Berean Standard Bible are in the '
               'public domain. The texts come from eBible.org and from '
-              'bereanbible.com. On a card, “…” marks a verse '
+              'bereanbible.com. On a verse page, “…” marks a verse '
               'that is part of a longer sentence.',
         ),
         part(
           'Explanations',
-          "The first note on each card is our own, based on Matthew Henry's "
+          "The explanation of each verse is our own, based on Matthew Henry's "
               'Concise Commentary on the Whole Bible, which is in the public '
               'domain.',
         ),

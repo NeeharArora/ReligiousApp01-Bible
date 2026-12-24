@@ -13,6 +13,7 @@ import 'package:verse_app/src/data/content.dart';
 import 'package:verse_app/src/services/access.dart';
 import 'package:verse_app/src/services/bible_store.dart';
 import 'package:verse_app/src/services/shop.dart';
+import 'package:verse_app/src/services/widget_bridge.dart';
 import 'package:verse_app/src/ui/card_theme.dart';
 import 'package:verse_app/src/ui/settings_screen.dart';
 
@@ -196,6 +197,92 @@ void main() {
     }
   });
 
+  group('the widget by itself', () {
+    // VerseWidget.swift can't run here, so `_WidgetRule` repeats its lines.
+    Future<void> compare(TestApp app, int days) async {
+      // From here on the widget knows only this. The app isn't opened again.
+      final sent = app.widgets.published.last;
+      final carried = jsonDecode(
+        File('ios/VerseWidget/verses.json').readAsStringSync(),
+      ) as List;
+      final rule = _WidgetRule(sent, carried);
+      final start = now;
+      for (var day = 0; day <= days; day++) {
+        now = DateTime(start.year, start.month, start.day + day, 8);
+        final (:id, :position) = rule.entry(now);
+        final verse = app.state.dailyVerse;
+        expect(id, verse.id, reason: 'day $day');
+        expect(
+          themeAt(app.state.color, position),
+          app.state.lookOf(verse).theme,
+          reason: 'day $day',
+        );
+      }
+      now = start;
+    }
+
+    test('shows the newest free verse each day', () async {
+      final app = await makeApp(saved: {'theme': 'glass'});
+      await compare(app, 320);
+    });
+
+    test('shows the first free verse before the app was opened', () {
+      final carried = jsonDecode(
+        File('ios/VerseWidget/verses.json').readAsStringSync(),
+      ) as List;
+      expect(_WidgetRule(null, carried).entry(now).id, 'JHN-14-27');
+    });
+
+    test('follows the trial and its end', () async {
+      final app = await makeApp();
+      now = now.add(const Duration(days: 5));
+      await app.shop.buy(ShopProduct.trial);
+      await compare(app, 30);
+    });
+
+    test('follows a purchase, and a clock that is set back', () async {
+      final app = await makeApp();
+      now = now.add(const Duration(days: 5));
+      app.state.access.refresh();
+      await pumpEventQueue();
+      now = now.subtract(const Duration(days: 2));
+      app.state.access.refresh();
+      await pumpEventQueue();
+      expect(app.state.freeCount, 15);
+      await compare(app, 10);
+      await app.shop.buy(ShopProduct.unlock);
+      await compare(app, 10);
+    });
+
+    test('has the rules that the comparison repeats', () {
+      final swift = File('ios/VerseWidget/VerseWidget.swift')
+          .readAsStringSync();
+      for (final line in [
+        'let appGroup = "$appGroup"',
+        'static let freeAtStart = $freeAtStart',
+        '(turn * 37) % length',
+        'if value == "always" { return .distantFuture }',
+        'let seconds = TimeInterval(value) else { return .distantPast }',
+        'store?.object(forKey: "first_day") as? Int',
+        'store?.object(forKey: "free_count") as? Int ?? VersePicker.freeAtStart',
+        'let days = max(0, day - (shared.firstDay ?? day))',
+        'let opened = max(shared.freeCount, freeAtStart + days)',
+        'if opened > verses.count { return verses[turnIndex(day, verses.count)] }',
+        'let rank = opened == freeAtStart ? 0 : opened - 1',
+        r'verses.first { $0.free == rank }',
+        'if date < shared.openUntil {',
+        'position = verse.free',
+      ]) {
+        expect(swift, contains(line));
+      }
+      // App Store rule 4.4: nothing is sold in a widget.
+      expect(
+        swift.toLowerCase(),
+        isNot(matches(RegExp('"[^"]*(buy|price|unlock|full app)'))),
+      );
+    });
+  });
+
   test('the daily verse changes each day and repeats only after all', () {
     final seen = {
       for (var i = 0; i < 300; i++) dailyIndex(DateTime(2026, 1, 1 + i), 300),
@@ -210,14 +297,14 @@ void main() {
   });
 
   group('trial and payment', () {
-    test('today is open first, the trial opens all, then it locks', () async {
+    test('the trial opens all for 7 days, then the free verses stay', () async {
       final app = await makeApp();
       expect(app.state.access.level, AccessLevel.notStarted);
-      expect(app.state.deck, [app.state.dailyVerse]);
+      expect(app.state.feed(allTopics), hasLength(10));
       expect(app.widgets.published.last.dailyOnly, isTrue);
 
       await app.shop.buy(ShopProduct.trial);
-      expect(app.state.deck, hasLength(300));
+      expect(app.state.feed(allTopics), hasLength(300));
       expect(app.state.access.trialDaysLeft, 7);
       expect(app.widgets.published.last.dailyOnly, isFalse);
       expect(
@@ -232,6 +319,7 @@ void main() {
       now = now.add(const Duration(hours: 1));
       expect(app.state.access.level, AccessLevel.ended);
       expect(app.state.access.isOpen, isFalse);
+      expect(app.state.feed(allTopics), hasLength(17));
     });
 
     test('installing the app again does not give another 7 days', () async {
@@ -247,7 +335,7 @@ void main() {
       expect(second.state.access.level, AccessLevel.ended);
     });
 
-    test('a refund locks the app again', () async {
+    test('a refund brings back the free verses', () async {
       final app = await makeApp();
       await app.shop.buy(ShopProduct.trial);
       await app.shop.buy(ShopProduct.unlock);
@@ -255,6 +343,7 @@ void main() {
       await app.shop.refund(ShopProduct.unlock);
       expect(app.state.access.level, AccessLevel.ended);
       expect(app.widgets.published.last.openUntil, isNotNull);
+      expect(app.state.feed(allTopics), hasLength(40));
     });
 
     test('Apple records are read as bought, refunded or unknown', () {
@@ -356,19 +445,33 @@ void main() {
     test(
       'neighbors differ in every palette, with and without a topic',
       () async {
-        final app = await makeApp(saved: {'trial_started_at': startedToday});
-        for (final p in cardPalettes) {
-          await app.state.setColor(p.id);
-          for (final topic in [allTopics, ...topics.keys]) {
-            await app.state.setTopic(topic);
-            final ids = [
-              for (final v in app.state.deck) app.state.lookOf(v).theme.id,
-            ];
-            for (var i = 1; i < ids.length; i++) {
-              expect(ids[i], isNot(ids[i - 1]), reason: '${p.id} $topic');
+        final app = await makeApp();
+        Future<void> check() async {
+          for (final p in cardPalettes) {
+            await app.state.setColor(p.id);
+            for (final topic in [allTopics, ...topics.keys]) {
+              final ids = [
+                for (final v in app.state.feed(topic))
+                  app.state.lookOf(v, topic: topic).theme.id,
+              ];
+              for (var i = 1; i < ids.length; i++) {
+                expect(
+                  ids[i],
+                  isNot(ids[i - 1]),
+                  reason: '${p.id} $topic ${ids.length}',
+                );
+              }
             }
           }
         }
+
+        final start = now;
+        for (final day in [0, 1, 2, 20, 290, 300]) {
+          now = start.add(Duration(days: day));
+          await check();
+        }
+        await app.shop.buy(ShopProduct.trial);
+        await check();
       },
     );
 
@@ -392,4 +495,37 @@ void main() {
       }
     });
   });
+}
+
+/// `VersePicker` in VerseWidget.swift, line by line, for a widget with the
+/// settings it starts with.
+class _WidgetRule {
+  _WidgetRule(this.shared, this.verses);
+  final WidgetSnapshot? shared;
+  final List<dynamic> verses;
+
+  ({String id, int position}) entry(DateTime date) {
+    final until = shared == null || shared!.dailyOnly
+        ? DateTime(0)
+        : shared!.openUntil ?? DateTime(9999);
+    final day = dayNumber(date);
+    if (date.isBefore(until)) {
+      final position = turnIndex(day, verses.length);
+      return (id: verses[position]['id'] as String, position: position);
+    }
+    final verse = freeVerse(day);
+    return (id: verse['id'] as String, position: verse['free'] as int);
+  }
+
+  int turnIndex(int turn, int length) => (turn * 37) % length;
+
+  Map<String, dynamic> freeVerse(int day) {
+    final days = max(0, day - (shared?.firstDay ?? day));
+    final opened = max(shared?.freeCount ?? freeAtStart, freeAtStart + days);
+    if (opened > verses.length) {
+      return verses[turnIndex(day, verses.length)] as Map<String, dynamic>;
+    }
+    final rank = opened == freeAtStart ? 0 : opened - 1;
+    return verses.firstWhere((v) => v['free'] == rank) as Map<String, dynamic>;
+  }
 }

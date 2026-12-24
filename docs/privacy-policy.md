@@ -4,7 +4,7 @@ This app does not collect any information about you.
 
 ## What stays on your iPhone
 
-Your choices, your saved verses, the chapter you read last and the date your free trial started are kept only on your iPhone. We never receive them.
+Your choices, your saved verses, the chapter you read last, the day you first opened the app and the date your free trial started are kept only on your iPhone. We never receive them.
 
 ## Purchases
 

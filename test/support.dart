@@ -46,12 +46,13 @@ Future<TestApp> makeApp({
   http.Client? client,
   String host = 'https://bibles.test',
   TrialMemory? memory,
+  SimulatedShop? store,
 }) async {
   SharedPreferences.setMockInitialValues(saved);
   final prefs = await SharedPreferences.getInstance();
   final directory = Directory.systemTemp.createTempSync('verse_app');
   addTearDown(() => directory.deleteSync(recursive: true));
-  final shop = SimulatedShop(clock: () => now);
+  final shop = store ?? SimulatedShop(clock: () => now);
   final access = Access(
     prefs,
     shop,

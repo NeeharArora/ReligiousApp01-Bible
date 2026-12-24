@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import 'card_theme.dart';
 import 'modules.dart';
+import 'unlock_screen.dart';
 
 class WallpaperPainter extends CustomPainter {
   const WallpaperPainter({
@@ -94,6 +95,7 @@ Future<Uint8List> renderWallpaper(WallpaperPainter painter, Size pixels) async {
 }
 
 /// Wallpapers are drawn by the app, so there are no picture rights to clear.
+/// Everyone can try them out. Saving one is part of the full app.
 class WallpaperScreen extends StatefulWidget {
   const WallpaperScreen({super.key});
 
@@ -160,7 +162,16 @@ class _WallpaperScreenState extends State<WallpaperScreen> {
     return AppPage(
       title: 'Wallpapers',
       footer: FilledButton(
-        onPressed: _saving ? null : () => _save(painter),
+        onPressed: _saving
+            ? null
+            : state.access.isOpen
+            ? () => _save(painter)
+            : () => openScreen(
+                context,
+                const UnlockScreen(
+                  headline: 'Saving wallpapers is in the full app',
+                ),
+              ),
         child: Text(_saving ? 'Saving…' : 'Save to Photos'),
       ),
       children: [

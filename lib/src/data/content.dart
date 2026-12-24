@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
-/// Topics a person can filter cards and widgets by. The ids match the topics
+/// Topics a person can filter verses and widgets by. The ids match the topics
 /// in `assets/verses.json` and the widget's `verses.json`.
 const topics = <String, String>{
   'peace': 'Peace',
@@ -76,6 +76,10 @@ Future<List<Verse>> loadVerses(AssetBundle bundle) async {
   return [for (final v in raw) Verse.fromJson(v as Map<String, dynamic>)];
 }
 
+const studyNoteCredit =
+    'Aquifer Open Study Notes © 2026 Mission Mutual, adapted from Tyndale '
+    'Open Study Notes © 2023 Tyndale House Publishers. License: CC BY-SA 4.0.';
+
 /// How many verses are free from the start.
 const freeAtStart = 10;
 
@@ -98,7 +102,7 @@ final _direction = RegExp(
 );
 final _unfinished = RegExp(r'(?:\s*[,;:—–-]\s*|(?<=\w))([”’]*)$');
 
-/// How a verse reads by itself on a card. A verse can start or stop in the
+/// How a verse reads by itself, outside its chapter. A verse can start or stop in the
 /// middle of a sentence or a quotation, so this adds "…" and the missing
 /// quotation marks. A note to the musicians at the end is left out. No other
 /// word changes, and the Bible reader always shows the verse as printed.
