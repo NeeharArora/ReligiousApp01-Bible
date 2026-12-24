@@ -11,10 +11,9 @@ import 'src/data/content.dart';
 import 'src/services/access.dart';
 import 'src/services/bible_store.dart';
 import 'src/services/shop.dart';
-import 'src/services/trial_memory.dart';
 import 'src/services/widget_bridge.dart';
 
-/// Builds for testing without a paid Apple Developer account set this.
+/// Builds for the simulator set this, because nothing can be bought there.
 /// Never set it for an App Store build.
 const _simulatedShop = bool.fromEnvironment('SIMULATED_SHOP');
 
@@ -24,7 +23,7 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final support = await getApplicationSupportDirectory();
   final Shop shop = _simulatedShop ? SimulatedShop() : AppStoreShop();
-  final access = Access(prefs, shop, KeychainTrialMemory());
+  final access = Access(prefs, shop);
   await access.start();
   final state = AppState(
     prefs: prefs,

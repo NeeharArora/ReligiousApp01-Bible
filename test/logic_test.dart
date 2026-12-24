@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:verse_app/src/app_state.dart';
 import 'package:verse_app/src/data/bible.dart';
 import 'package:verse_app/src/data/books.dart';
@@ -187,7 +188,7 @@ void main() {
     ) as List;
     expect([for (final w in widget) w['id']], [for (final v in verses) v.id]);
     // The widget's texts come from tool/card_text.py, the cards' from Dart.
-    final app = await makeApp(saved: {'trial_started_at': startedToday});
+    final app = await makeApp();
     for (final id in ['web', 'bsb']) {
       await app.state.setBible(bibleInfo(id));
       expect(
@@ -228,7 +229,7 @@ void main() {
 
     test('forgets a topic chosen in an earlier version', () async {
       final app = await makeApp(
-        saved: {'topic': 'peace', 'trial_started_at': startedToday},
+        saved: {'topic': 'peace', ...subscribedUntil(DateTime(2027))},
       );
       // The app has no such choice any more: today's verse is from all topics.
       expect(app.widgets.published.last.topic, allTopics);
@@ -241,11 +242,30 @@ void main() {
       expect(_WidgetRule(null, carried).entry(now).id, 'JHN-14-27');
     });
 
-    test('follows the trial and its end', () async {
+    test('follows a cancelled trial and its end', () async {
       final app = await makeApp();
       now = now.add(const Duration(days: 5));
-      await app.shop.buy(ShopProduct.trial);
+      await app.access.buy();
+      await app.access.manage();
       await compare(app, 30);
+    });
+
+    test('keeps everything while a subscription renews unseen', () async {
+      final app = await makeApp();
+      await app.access.buy();
+      final sent = app.widgets.published.last;
+      // One more period than the seven free days.
+      expect(sent.dailyOnly, isFalse);
+      expect(sent.openUntil, now.add(const Duration(days: 38)));
+      now = now.add(const Duration(days: 30));
+      expect(now.isBefore(sent.openUntil!), isTrue);
+      app.access.refresh();
+      await pumpEventQueue();
+      expect(app.access.level, AccessLevel.premium);
+      expect(
+        app.widgets.published.last.openUntil,
+        app.access.endsAt!.add(const Duration(days: 31)),
+      );
     });
 
     test('follows a purchase, and a clock that is set back', () async {
@@ -258,7 +278,7 @@ void main() {
       await pumpEventQueue();
       expect(app.state.freeCount, 15);
       await compare(app, 10);
-      await app.shop.buy(ShopProduct.unlock);
+      await app.access.buy();
       await compare(app, 10);
     });
 
@@ -305,89 +325,182 @@ void main() {
     expect(dailyIndex(DateTime(2026, 12, 25), 300), 20812 * 37 % 300);
   });
 
-  group('trial and payment', () {
-    test('counts the days between 7 and 1', () async {
-      final app = await makeApp();
-      await app.shop.buy(ShopProduct.trial);
-      final start = now;
-      // The iPhone's clock may be a little behind Apple's.
-      now = start.subtract(const Duration(minutes: 5));
-      expect(app.state.access.trialDaysLeft, 7);
-      now = start.add(
-        const Duration(days: 6, hours: 23, minutes: 59, seconds: 30),
-      );
-      expect(app.state.access.level, AccessLevel.trial);
-      expect(app.state.access.trialDaysLeft, 1);
-      now = start.add(const Duration(days: 7));
-      expect(app.state.access.trialDaysLeft, 0);
-    });
+  group('the subscription', () {
+    const day = Duration(days: 1);
+    Future<void> pass(TestApp app, Duration time) async {
+      now = now.add(time);
+      app.access.refresh();
+      await pumpEventQueue();
+    }
 
-    test('the trial opens all for 7 days, then the free verses stay', () async {
+    test('starts free, renews paid, and ends after a cancellation', () async {
       final app = await makeApp();
-      expect(app.state.access.level, AccessLevel.notStarted);
-      expect(app.state.feed(allTopics), hasLength(10));
+      final access = app.access;
+      final start = now;
+      expect(access.level, AccessLevel.free);
+      expect((access.isOpen, access.endsAt), (false, null));
       expect(app.widgets.published.last.dailyOnly, isTrue);
 
-      await app.shop.buy(ShopProduct.trial);
+      expect(await access.buy(), BuyOutcome.bought);
+      expect(access.level, AccessLevel.trial);
+      expect(access.endsAt, start.add(day * 7));
+      expect(access.willRenew, isTrue);
       expect(app.state.feed(allTopics), hasLength(300));
-      expect(app.state.access.trialDaysLeft, 7);
-      expect(app.widgets.published.last.dailyOnly, isFalse);
-      expect(
-        app.widgets.published.last.openUntil,
-        app.state.access.trialEndsAt,
+
+      await pass(app, day * 7);
+      expect(access.level, AccessLevel.premium);
+      expect(access.endsAt, DateTime(2027, 2, 1, 9));
+      await pass(app, day * 31);
+      expect(access.endsAt, DateTime(2027, 3, 1, 9));
+
+      await access.manage();
+      expect((access.isOpen, access.willRenew), (true, false));
+      expect(app.widgets.published.last.openUntil, access.endsAt);
+      now = DateTime(2027, 3, 1, 9);
+      expect(access.level, AccessLevel.free);
+      expect(access.hasEnded, isTrue);
+      await pass(app, day);
+      expect(access.isOpen, isFalse);
+      expect(app.widgets.published.last.dailyOnly, isTrue);
+      expect(app.state.feed(allTopics), hasLength(app.state.freeCount));
+
+      // The second time there is no free period.
+      expect((await app.shop.offer()).trial, isNull);
+      await access.buy();
+      expect(access.level, AccessLevel.premium);
+    });
+
+    test('opens without internet until the end, and a little longer', () async {
+      final end = now.add(day * 10);
+      final store = TestShop()..isOffline = true;
+      final app = await makeApp(saved: subscribedUntil(end), store: store);
+      expect(app.access.level, AccessLevel.premium);
+      expect(app.access.timeLeft, day * 10);
+      await pass(app, day * 10);
+      expect((app.access.isOpen, app.access.isLate), (true, true));
+      expect(app.access.timeLeft, renewalGrace);
+      await pass(app, renewalGrace);
+      expect((app.access.isOpen, app.access.timeLeft), (false, null));
+
+      // Apple answers again: it had been renewed all the time.
+      store.isOffline = false;
+      store.record = Subscription(endsAt: now.add(day * 17));
+      await pass(app, Duration.zero);
+      expect(app.access.level, AccessLevel.premium);
+      expect(app.access.isLate, isFalse);
+    });
+
+    test('ends on time without internet once it is cancelled', () async {
+      final app = await makeApp(
+        saved: subscribedUntil(now.add(day), isTrial: true, willRenew: false),
+        store: TestShop()..isOffline = true,
       );
+      expect(app.access.level, AccessLevel.trial);
+      await pass(app, day);
+      expect(app.access.level, AccessLevel.free);
+    });
 
-      now = now.add(const Duration(days: 6, hours: 23));
-      expect(app.state.access.isOpen, isTrue);
-      expect(app.state.access.trialDaysLeft, 1);
+    test('stays for the next start of the app', () async {
+      final first = await makeApp();
+      await first.access.buy();
+      final prefs = await SharedPreferences.getInstance();
+      final again = Access(prefs, TestShop(), clock: () => now);
+      expect(again.level, AccessLevel.trial);
+      expect(again.endsAt, first.access.endsAt);
+      expect(again.since, now);
+    });
 
+    test('closes at once after a refund', () async {
+      final app = await makeApp();
+      await app.access.buy();
+      await app.shop.refund();
+      expect(app.access.level, AccessLevel.free);
+      expect(app.widgets.published.last.dailyOnly, isTrue);
+      // Also at the next start without internet.
+      final prefs = await SharedPreferences.getInstance();
+      expect(Access(prefs, TestShop(), clock: () => now).isOpen, isFalse);
+      // It can be bought again.
       now = now.add(const Duration(hours: 1));
-      expect(app.state.access.level, AccessLevel.ended);
-      expect(app.state.access.isOpen, isFalse);
-      expect(app.state.feed(allTopics), hasLength(17));
+      await app.access.buy();
+      expect(app.access.isOpen, isTrue);
     });
 
-    test('installing the app again does not give another 7 days', () async {
-      final keychain = FakeTrialMemory();
-      final first = await makeApp(memory: keychain);
-      await first.shop.buy(ShopProduct.trial);
-      final end = first.state.access.trialEndsAt;
-      now = now.add(const Duration(days: 8));
-      final second = await makeApp(memory: keychain);
-      expect(second.state.access.level, AccessLevel.ended);
-      await second.shop.buy(ShopProduct.trial);
-      expect(second.state.access.trialEndsAt, end);
-      expect(second.state.access.level, AccessLevel.ended);
+    test('waits for an approval', () async {
+      final app = await makeApp(
+        store: TestShop()..outcome = BuyOutcome.pending,
+      );
+      expect(await app.access.buy(), BuyOutcome.pending);
+      expect(app.access.isOpen, isFalse);
+      await app.shop.change(Subscription(endsAt: now.add(day * 7)));
+      expect(app.access.isOpen, isTrue);
     });
 
-    test('a refund brings back the free verses', () async {
+    test('changes nothing when the purchase is cancelled or fails', () async {
+      final app = await makeApp(
+        store: TestShop()..outcome = BuyOutcome.cancelled,
+      );
+      expect(await app.access.buy(), BuyOutcome.cancelled);
+      expect(app.access.isOpen, isFalse);
+      app.shop.failure = const ShopException('no');
+      await expectLater(app.access.buy(), throwsA(isA<ShopException>()));
+      expect(app.access.isOpen, isFalse);
+    });
+
+    test('comes back after a new installation, by itself or by hand', () async {
+      final store = TestShop()
+        ..isOffline = true
+        ..record = Subscription(
+          endsAt: now.add(day * 3),
+          since: now.subtract(day * 28),
+        );
+      final app = await makeApp(store: store);
+      expect(app.access.isOpen, isFalse);
+      store.isOffline = false;
+      await app.access.restore();
+      expect(store.syncs, 1);
+      expect(app.access.level, AccessLevel.premium);
+      // The free verses count from the first subscription.
+      expect(app.state.freeCount, 38);
+
+      final other = await makeApp(store: TestShop()..record = store.record);
+      await pumpEventQueue();
+      expect(other.access.isOpen, isTrue);
+      final none = await makeApp();
+      expect(await none.access.restore(), isTrue);
+      expect(none.access.isOpen, isFalse);
+    });
+
+    test('follows a payment that fails', () async {
+      final app = await makeApp(saved: subscribedUntil(now));
+      final grace = now.add(day * 16);
+      await app.shop.change(
+        Subscription(endsAt: now, needsPayment: true, graceEndsAt: grace),
+      );
+      expect((app.access.isOpen, app.access.closesAt), (true, grace));
+      expect(app.widgets.published.last.openUntil, grace);
+      await app.shop.change(
+        Subscription(endsAt: now, needsPayment: true, isOver: true),
+      );
+      expect((app.access.isOpen, app.access.needsPayment), (false, true));
+      await app.shop.change(Subscription(endsAt: now.add(day * 30)));
+      expect((app.access.isOpen, app.access.needsPayment), (true, false));
+    });
+
+    test('is not closed by an older record', () async {
       final app = await makeApp();
-      await app.shop.buy(ShopProduct.trial);
-      await app.shop.buy(ShopProduct.unlock);
-      now = now.add(const Duration(days: 30));
-      await app.shop.refund(ShopProduct.unlock);
-      expect(app.state.access.level, AccessLevel.ended);
-      expect(app.widgets.published.last.openUntil, isNotNull);
-      expect(app.state.feed(allTopics), hasLength(40));
+      await app.access.buy();
+      await app.shop.change(Subscription(endsAt: now, isOver: true));
+      expect(app.access.isOpen, isTrue);
     });
 
-    test('Apple records are read as bought, refunded or unknown', () {
-      const bought = '{"productId":"full_unlock"}';
-      const refunded = '{"productId":"full_unlock","revocationDate":1}';
-      expect(standingOf([]), Standing.unknown);
-      expect(standingOf([refunded]), Standing.refunded);
-      expect(standingOf([refunded, bought]), Standing.owned);
-      expect(isRevoked(null), isFalse);
-      expect(isRevoked(''), isFalse);
-    });
-
-    test('paying unlocks for good and tells the widget', () async {
-      final app = await makeApp();
-      await app.shop.buy(ShopProduct.unlock);
-      now = now.add(const Duration(days: 4000));
-      expect(app.state.access.level, AccessLevel.unlocked);
-      expect(app.widgets.published.last.openUntil, isNull);
-      expect(app.widgets.published.last.dailyOnly, isFalse);
+    test('forgets what earlier versions kept', () async {
+      final app = await makeApp(
+        saved: {'unlocked': true, 'trial_started_at': 1},
+      );
+      expect(app.access.level, AccessLevel.free);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('unlocked'), isFalse);
+      expect(prefs.containsKey('trial_started_at'), isFalse);
     });
   });
 
@@ -495,7 +608,7 @@ void main() {
           now = start.add(Duration(days: day));
           await check();
         }
-        await app.shop.buy(ShopProduct.trial);
+        await app.access.buy();
         await check();
       },
     );

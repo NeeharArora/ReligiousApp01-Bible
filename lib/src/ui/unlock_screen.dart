@@ -4,14 +4,24 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../contact.dart';
 import '../data/content.dart';
 import '../services/access.dart';
 import '../services/price_loader.dart';
 import '../services/shop.dart';
 import 'card_theme.dart';
-import 'help_screen.dart';
 import 'modules.dart';
 import 'settings_screen.dart';
+
+/// The name of the subscription, as in App Store Connect.
+const premiumName = 'Daily Bible 4u Premium';
+
+/// Apple's standard terms, which this app uses.
+const termsUrl =
+    'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+
+/// Apple's own page, for when its sheet can't be opened.
+const _subscriptionsUrl = 'https://apps.apple.com/account/subscriptions';
 
 const _quiet = Color(0xFFEBE4F5);
 
@@ -31,7 +41,7 @@ class OfferPage extends StatelessWidget {
       headline: switch ((name, isAll)) {
         (null, false) => 'You’ve read your ${state.freeCount} free verses',
         (null, true) => 'You’ve read all ${all.length} verses',
-        (final name, false) => 'More on $name is in the full app',
+        (final name, false) => 'More on $name is part of Premium',
         (final name, true) => 'You’ve read every verse on $name',
       },
     );
@@ -52,20 +62,55 @@ class UnlockScreen extends StatelessWidget {
       backgroundColor: _theme.top,
       foregroundColor: _theme.ink,
     ),
-    body: _Offer(headline: headline, hasLinks: true),
+    body: _Offer(headline: headline),
   );
+}
+
+/// The way to [UnlockScreen] from the menu and the settings.
+class PremiumTile extends StatelessWidget {
+  const PremiumTile({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final access = AppScope.of(context).access;
+    return LinkTile(
+      icon: Icons.workspace_premium_rounded,
+      label: 'Premium',
+      detail: switch (access.level) {
+        AccessLevel.free => 'All verses, both Bibles and more',
+        AccessLevel.trial when !access.isLate =>
+          'Free until ${dayText(access.endsAt!, withYear: false)}',
+        _ => 'Manage subscription',
+      },
+      onTap: () => openScreen(context, const UnlockScreen()),
+    );
+  }
+}
+
+/// "January 25, 2027" in the United States, "25 January 2027" elsewhere.
+String dayText(DateTime date, {bool withYear = true}) {
+  const months = [
+    'January', 'February', 'March', 'April', 'May', 'June', 'July', //
+    'August', 'September', 'October', 'November', 'December',
+  ];
+  final month = months[date.month - 1];
+  final country = WidgetsBinding.instance.platformDispatcher.locale.countryCode;
+  final monthFirst = country == null || country == 'US';
+  final day = monthFirst ? '$month ${date.day}' : '${date.day} $month';
+  if (!withYear) return day;
+  return monthFirst ? '$day, ${date.year}' : '$day ${date.year}';
 }
 
 final _theme = verseCardTheme('purple');
 
-/// The body of both. App Store rule 3.1.1 asks that people see the trial's
-/// length, what closes afterwards and the price before the trial starts.
+/// The body of both. App Store rule 3.1.2 asks for the name, what is included,
+/// the price for each period as the clearest of all amounts, what follows the
+/// free trial, how to cancel, and links to the terms and the privacy policy.
 class _Offer extends StatefulWidget {
-  const _Offer({this.headline, this.hasLinks = false});
+  const _Offer({this.headline});
 
-  /// Replaces the headline, unless the trial or the purchase says more.
+  /// Replaces the headline while Premium is not open.
   final String? headline;
-  final bool hasLinks;
 
   @override
   State<_Offer> createState() => _OfferState();
@@ -78,39 +123,49 @@ class _OfferState extends State<_Offer> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final access = AppScope.of(context).access;
-      if (access.level != AccessLevel.unlocked) access.prices.load();
+      if (mounted) AppScope.of(context).access.prices.load();
     });
   }
 
-  /// Runs something in Apple's store. [done] says how it went.
-  Future<void> _run(
-    Future<void> Function() action, {
-    String Function()? done,
-  }) async {
+  /// Runs something in Apple's store. Its result is a message, if any.
+  Future<void> _run(Future<String?> Function() action) async {
     final messenger = ScaffoldMessenger.of(context);
-    void say(String message) {
-      // Gone when the trial or the purchase has just opened everything.
-      if (!messenger.mounted) return;
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(SnackBar(content: Text(message)));
-    }
-
-    // Also reports what arrives after Apple's own window has closed.
-    AppScope.of(context).access.shop.onProblem = say;
     setState(() => _busy = true);
+    String? message;
     try {
-      await action();
-      if (done != null) say(done());
+      message = await action();
     } on ShopException catch (e) {
-      say(e.message);
-    } on Exception {
-      say('The App Store could not finish. Please try again.');
+      message = e.message;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+    // The page is gone when Premium has just opened everything.
+    if (message == null || !messenger.mounted) return;
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<String?> _buy(Access access) async => switch (await access.buy()) {
+    BuyOutcome.pending =>
+      'This needs approval first. Premium opens as soon as it is given.',
+    BuyOutcome.bought || BuyOutcome.cancelled => null,
+  };
+
+  Future<String?> _restore(Access access) async {
+    if (!await access.restore()) return null;
+    return access.isOpen
+        ? 'Your subscription is active. Everything is open.'
+        : 'No active subscription was found for your Apple Account.';
+  }
+
+  Future<String?> _manage(Access access) async {
+    try {
+      await access.manage();
+    } on ShopException {
+      if (mounted) await openAddress(context, _subscriptionsUrl);
+    }
+    return null;
   }
 
   @override
@@ -119,8 +174,8 @@ class _OfferState extends State<_Offer> {
     return DefaultTextStyle.merge(
       style: const TextStyle(
         color: _quiet,
-        fontSize: 16.5,
-        height: 1.5,
+        fontSize: 16,
+        height: 1.45,
         letterSpacing: -.1,
       ),
       child: _FullPage(
@@ -132,29 +187,22 @@ class _OfferState extends State<_Offer> {
             children: [
               Semantics(
                 header: true,
-                // Large text grows this less, so that the offer stays in sight.
-                child: MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: 1.7,
-                  child: _Balanced(
-                    _headline(access),
-                    style: TextStyle(
-                      fontSize: 32,
-                      height: 1.1,
-                      letterSpacing: -.64,
-                      fontWeight: FontWeight.w700,
-                      color: _theme.ink,
-                    ),
-                  ),
-                ),
+                child: _Large(_headline(access), size: 30),
               ),
-              const SizedBox(height: 12),
-              for (final words in _story(access))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Text(words),
-                ),
-              if (access.level != AccessLevel.unlocked) ..._store(access),
-              if (widget.hasLinks) _links(context),
+              const SizedBox(height: 10),
+              Text(_story(access)),
+              const SizedBox(height: 18),
+              // While Apple keeps trying to take the payment, the way back is
+              // the payment method and not a new subscription.
+              if (access.isOpen || access.needsPayment)
+                _Button(
+                  label: 'Manage subscription',
+                  onPressed: _busy ? null : () => _run(() => _manage(access)),
+                )
+              else
+                ..._store(access),
+              const SizedBox(height: 6),
+              _links(access),
               if (access.shop.isSimulated)
                 const Text(
                   'Test version: no real purchase is made.',
@@ -168,117 +216,200 @@ class _OfferState extends State<_Offer> {
     );
   }
 
-  String _headline(Access access) {
-    final days = access.trialDaysLeft;
-    return switch (access.level) {
-      AccessLevel.unlocked => 'Everything is open',
-      AccessLevel.trial =>
-        days == 1 ? '1 free day left' : '$days free days left',
-      AccessLevel.ended => widget.headline ?? 'Your 7 free days are over',
-      AccessLevel.notStarted => widget.headline ?? 'Open the full app',
-    };
-  }
+  String _headline(Access access) => switch (access.level) {
+    AccessLevel.trial => 'Your free trial is on',
+    AccessLevel.premium => 'You have Premium',
+    AccessLevel.free when access.needsPayment =>
+      'Your payment didn’t go through',
+    AccessLevel.free =>
+      widget.headline ?? (access.hasEnded ? 'Premium has ended' : premiumName),
+  };
 
-  List<String> _story(Access access) {
+  String _story(Access access) {
     final state = AppScope.of(context);
-    final count = state.verses.length;
-    final isAll = state.freeCount == count;
-    final free = isAll
-        ? 'All $count verses stay free.'
-        : 'A new free verse opens tomorrow, and another every day after that.';
-    final full = isAll
-        ? 'The full app adds both complete Bibles, the widget options and the '
-              'wallpapers.'
-        : 'The full app has all $count verses with explanations, both complete '
-              'Bibles, every topic, the widget options and the wallpapers.';
     final offer = access.prices.offer;
-    return switch (access.level) {
-      AccessLevel.unlocked => [
-        'Thank you. The full app is yours, and there is nothing more to pay.',
-      ],
-      AccessLevel.trial => [
-        'The full app is open until your trial ends. After that you keep your '
-            'free verses, and the rest closes unless you buy the app once.',
-        'Nothing is charged automatically.',
-      ],
-      AccessLevel.ended => [
-        widget.headline == null && !isAll
-            ? 'Your ${state.freeCount} free verses stay open, and a new one '
-                  'opens every day.'
-            : free,
-        full,
-      ],
-      AccessLevel.notStarted => [
-        free,
-        full,
-        if (offer == null || offer.isComplete)
-          'The trial is free for 7 days. Then everything beyond your free '
-              'verses closes, unless you '
-              '${offer == null ? 'buy the app' : 'pay ${offer.price}'} once. '
-              'It is not a subscription, and nothing is charged automatically.',
-      ],
+    final price = switch (offer?.price) {
+      final price? => '$price ${offer!.period.perPeriod}',
+      null => 'the monthly price',
+    };
+    if (access.needsPayment) {
+      final payment =
+          'Apple could not take the payment. Please check the payment method '
+          'of your Apple Account.';
+      return access.isOpen
+          ? '$payment Everything stays open until '
+                '${dayText(access.closesAt!)}.'
+          : '$payment Premium opens again once Apple has it. Your free verses '
+                'stay open.';
+    }
+    if (access.isLate) {
+      return 'Everything is open. We could not check with the App Store whether '
+          'your subscription has renewed. Please connect to the internet by '
+          '${dayText(access.closesAt!)}.';
+    }
+    final date = access.endsAt == null ? '' : dayText(access.endsAt!);
+    return switch ((access.level, access.willRenew)) {
+      (AccessLevel.trial, true) =>
+        'Everything is open and free until $date. Then it costs $price until '
+            'you cancel. To pay nothing, cancel at least 24 hours before that '
+            'day.',
+      (AccessLevel.trial, false) =>
+        'Everything is open and free until $date. You have cancelled, so '
+            'nothing will be charged. After that you keep your free verses.',
+      (AccessLevel.premium, true) =>
+        'Everything is open. Your subscription renews on $date for $price.',
+      (AccessLevel.premium, false) =>
+        'Everything is open until $date. You have cancelled, so nothing more '
+            'will be charged. After that you keep your free verses.',
+      (AccessLevel.free, _) when state.freeCount == state.verses.length =>
+        'All ${state.verses.length} verses stay free.',
+      (AccessLevel.free, _) when access.hasEnded && widget.headline == null =>
+        'You keep your ${state.freeCount} free verses, and a new one opens '
+            'every day.',
+      (AccessLevel.free, _) =>
+        'A new free verse opens tomorrow, and another every day after that.',
     };
   }
 
+  /// What Premium is, what it costs and the button.
   List<Widget> _store(Access access) {
     final offer = access.prices.offer;
+    if (offer?.problem case final problem?) {
+      return [_Problem(problem: problem, offer: offer!, prices: access.prices)];
+    }
     final price = offer?.price;
-    final canTry =
-        access.level == AccessLevel.notStarted && offer?.hasTrial != false;
-    VoidCallback? buy(ShopProduct product) => _busy || price == null
-        ? null
-        : () => _run(() => access.shop.buy(product));
+    final cost = '$price ${offer?.period.perPeriod}';
+    final trial = offer?.trial?.length;
+    final often = offer?.period.often;
     return [
-      if (offer?.problem case final problem?)
-        _Problem(problem: problem, offer: offer!, prices: access.prices)
-      else ...[
-        if (canTry)
-          _Choice(
-            label: 'Start the 7-day Trial',
-            detail: 'Free, and it ends by itself',
-            isMain: true,
-            onPressed: buy(ShopProduct.trial),
-          ),
-        _Choice(
-          label: price == null ? 'Buy once' : 'Buy once for $price',
-          detail: price == null
-              ? 'Getting the price…'
-              : 'Yours for good, no subscription',
-          isMain: !canTry,
-          onPressed: buy(ShopProduct.unlock),
+      _Included(hasName: _headline(access) != premiumName),
+      const SizedBox(height: 18),
+      _Large(
+        price == null ? 'Getting the price…' : cost,
+        size: price == null ? 22 : 34,
+      ),
+      if (price != null) ...[
+        const SizedBox(height: 4),
+        Text(
+          '${trial == null ? '' : '$trial free, then $cost. '}'
+          'Renews $often until you cancel.',
+          style: const TextStyle(fontSize: 15, height: 1.4),
         ),
       ],
-      _Link(
-        label: 'Restore purchase',
-        onPressed: _busy
+      const SizedBox(height: 14),
+      _Button(
+        label: price == null
+            ? 'Subscribe'
+            : _busy
+            ? 'One moment…'
+            : 'Subscribe for $cost',
+        onPressed: _busy || price == null
             ? null
-            : () => _run(
-                access.shop.restore,
-                done: () => access.level == AccessLevel.unlocked
-                    ? 'Your purchase is back. Everything is open.'
-                    : 'No purchase of the full app was found for your Apple '
-                          'Account.',
-              ),
+            : () => _run(() => _buy(access)),
+      ),
+      const SizedBox(height: 10),
+      const Text(
+        'Cancel any time in the iPhone Settings, at least 24 hours before it '
+        'renews. Payment is through your Apple Account.',
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 13, height: 1.4),
       ),
     ];
   }
 
-  Widget _links(BuildContext context) => Wrap(
+  Widget _links(Access access) => Wrap(
     alignment: WrapAlignment.center,
     children: [
       _Link(
+        label: 'Restore purchases',
+        onPressed: _busy ? null : () => _run(() => _restore(access)),
+      ),
+      _Link(
+        label: 'Terms of Use',
+        onPressed: () => openAddress(context, termsUrl),
+      ),
+      _Link(
         label: 'Privacy',
-        isSmall: true,
         onPressed: () => openScreen(context, const PrivacyScreen()),
       ),
-      if (HelpScreen.isReady)
-        _Link(
-          label: 'Help and contact',
-          isSmall: true,
-          onPressed: () => openScreen(context, const HelpScreen()),
-        ),
     ],
   );
+}
+
+/// The headline and the price. Large text grows them less than the rest, so
+/// that the offer stays in sight.
+class _Large extends StatelessWidget {
+  const _Large(this.text, {required this.size});
+  final String text;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.6,
+    child: _Balanced(
+      text,
+      style: TextStyle(
+        fontSize: size,
+        height: 1.12,
+        letterSpacing: -.02 * size,
+        fontWeight: FontWeight.w700,
+        color: _theme.ink,
+      ),
+    ),
+  );
+}
+
+/// The name of the subscription and what is in it.
+class _Included extends StatelessWidget {
+  const _Included({required this.hasName});
+
+  /// False where the headline already says the name.
+  final bool hasName;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = AppScope.of(context).verses.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (hasName)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              premiumName,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: _theme.ink,
+              ),
+            ),
+          ),
+        for (final item in [
+          'All $count verses with explanations',
+          'Two complete Bibles, every chapter',
+          'Your own topics and pace in the widget',
+          'Wallpapers to save to your photos',
+        ])
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 3, right: 10),
+                  child: Icon(
+                    Icons.check_rounded,
+                    size: 18,
+                    color: _theme.accent,
+                  ),
+                ),
+                Expanded(child: Text(item)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 /// Text with rows of similar length, so that no word stands alone at the end.
@@ -318,84 +449,52 @@ class _Balanced extends StatelessWidget {
   );
 }
 
-/// One of the two ways into the full app, with what sets it apart below it.
-class _Choice extends StatelessWidget {
-  const _Choice({
-    required this.label,
-    required this.detail,
-    required this.isMain,
-    required this.onPressed,
-  });
+class _Button extends StatelessWidget {
+  const _Button({required this.label, required this.onPressed});
   final String label;
-  final String detail;
-  final bool isMain;
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: FilledButton(
-      style: _buttonStyle(isMain: isMain),
-      onPressed: onPressed,
-      child: Column(
-        children: [
-          Text(label, textAlign: TextAlign.center),
-          Text(
-            detail,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400),
-          ),
-        ],
-      ),
+  Widget build(BuildContext context) => FilledButton(
+    style: FilledButton.styleFrom(
+      minimumSize: const Size(64, 56),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      backgroundColor: _theme.ink,
+      foregroundColor: const Color(0xFF1D1D1F),
+      // Waiting for the price looks calm, not broken.
+      disabledBackgroundColor: const Color(0x4DFFFFFF),
+      disabledForegroundColor: _quiet,
     ),
+    onPressed: onPressed,
+    child: Text(label, textAlign: TextAlign.center),
   );
 }
-
-ButtonStyle _buttonStyle({required bool isMain}) => FilledButton.styleFrom(
-  minimumSize: const Size(64, 58),
-  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 9),
-  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(29)),
-  backgroundColor: isMain ? _theme.ink : const Color(0x26FFFFFF),
-  foregroundColor: isMain ? const Color(0xFF1D1D1F) : _theme.ink,
-  // Waiting for the price looks calm, not broken.
-  disabledBackgroundColor: isMain
-      ? const Color(0x4DFFFFFF)
-      : const Color(0x1AFFFFFF),
-  disabledForegroundColor: _quiet,
-);
 
 class _Link extends StatelessWidget {
-  const _Link({
-    required this.label,
-    required this.onPressed,
-    this.isSmall = false,
-  });
+  const _Link({required this.label, required this.onPressed});
   final String label;
   final VoidCallback? onPressed;
-  final bool isSmall;
 
   @override
-  Widget build(BuildContext context) => Center(
-    widthFactor: 1,
-    heightFactor: 1,
-    child: TextButton(
-      style: TextButton.styleFrom(
-        foregroundColor: isSmall ? _quiet : _theme.ink,
-        disabledForegroundColor: _quiet,
-        minimumSize: const Size(64, 44),
-        textStyle: TextStyle(
-          fontFamily: DefaultTextStyle.of(context).style.fontFamily,
-          fontSize: isSmall ? 13.5 : 15,
-          fontWeight: isSmall ? FontWeight.w400 : FontWeight.w600,
-        ),
+  Widget build(BuildContext context) => TextButton(
+    style: TextButton.styleFrom(
+      foregroundColor: _theme.ink,
+      disabledForegroundColor: _quiet,
+      minimumSize: const Size(44, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      textStyle: TextStyle(
+        fontFamily: DefaultTextStyle.of(context).style.fontFamily,
+        fontSize: 13.5,
+        fontWeight: FontWeight.w500,
       ),
-      onPressed: onPressed,
-      child: Text(label, textAlign: TextAlign.center),
     ),
+    onPressed: onPressed,
+    child: Text(label, textAlign: TextAlign.center),
   );
 }
 
-/// Takes the place of the buttons while the full app can't be bought.
+/// Takes the place of the buttons while Premium can't be bought.
 class _Problem extends StatelessWidget {
   const _Problem({
     required this.problem,
@@ -414,7 +513,7 @@ class _Problem extends StatelessWidget {
         'Check your internet connection and try again.',
       ),
       OfferProblem.notOffered => (
-        'The full app is not on sale yet',
+        'Premium is not on sale yet',
         'The App Store does not offer it right now. Please look again later.',
       ),
       OfferProblem.notAllowed => (
@@ -423,7 +522,6 @@ class _Problem extends StatelessWidget {
       ),
     };
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 6),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: const Color(0x1AFFFFFF),
@@ -447,10 +545,9 @@ class _Problem extends StatelessWidget {
             style: const TextStyle(fontSize: 15, height: 1.4),
           ),
           const SizedBox(height: 14),
-          FilledButton(
-            style: _buttonStyle(isMain: true),
+          _Button(
+            label: prices.isRetrying ? 'Asking…' : 'Try again',
             onPressed: prices.isRetrying ? null : prices.retry,
-            child: Text(prices.isRetrying ? 'Asking…' : 'Try again'),
           ),
           if (offer.detail case final detail?)
             Padding(

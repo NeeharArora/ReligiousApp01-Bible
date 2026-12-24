@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../app.dart';
 import '../app_state.dart';
 import '../data/content.dart';
-import '../services/access.dart';
 import 'bible_screen.dart';
 import 'card_theme.dart';
 import 'colors_screen.dart';
@@ -96,11 +95,10 @@ class MenuPage extends StatelessWidget {
             ),
           ],
         ),
-        if (state.access.level != AccessLevel.unlocked)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: _TrialTile(access: state.access),
-          ),
+        const Padding(
+          padding: EdgeInsets.only(top: 10),
+          child: PremiumTile(key: ValueKey('trial')),
+        ),
         heading('Saved verses'),
         if (saved.isEmpty)
           Padding(
@@ -242,37 +240,6 @@ class _Way extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Where the free trial stands. Opens the offer.
-class _TrialTile extends StatelessWidget {
-  const _TrialTile({required this.access});
-  final Access access;
-
-  @override
-  Widget build(BuildContext context) {
-    final days = access.trialDaysLeft;
-    final (label, detail) = switch (access.level) {
-      AccessLevel.notStarted => (
-        'Free for 7 days',
-        'Try all the verses and both Bibles',
-      ),
-      AccessLevel.trial => (
-        days == 1
-            ? '1 day left in your trial'
-            : '$days days left in your trial',
-        'Buy once to keep everything',
-      ),
-      _ => ('Open the full app', 'Pay once, no subscription'),
-    };
-    return LinkTile(
-      key: const ValueKey('trial'),
-      icon: Icons.lock_open_rounded,
-      label: label,
-      detail: detail,
-      onTap: () => openScreen(context, const UnlockScreen()),
-    );
-  }
 }
 
 class _TopicTile extends StatelessWidget {

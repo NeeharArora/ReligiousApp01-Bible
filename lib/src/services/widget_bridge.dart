@@ -27,10 +27,11 @@ class WidgetSnapshot {
   final String theme;
   final String topic;
 
-  /// Before the trial, the widget shows only the newest free verse.
+  /// Without Premium, the widget shows only the newest free verse.
   final bool dailyOnly;
 
-  /// When the trial ends and the newest free verse returns. Null means never.
+  /// When the newest free verse returns, unless the app says otherwise before.
+  /// Null means never.
   final DateTime? openUntil;
 
   /// The day (since 1970) and the number that the widget counts the free

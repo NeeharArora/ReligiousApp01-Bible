@@ -19,7 +19,7 @@ class VerseApp extends StatefulWidget {
 
 class _VerseAppState extends State<VerseApp> with WidgetsBindingObserver {
   AppState get state => widget.state;
-  Timer? _trialEnd;
+  Timer? _periodEnd;
 
   /// The verse tapped on the Home Screen widget, until the feed shows it.
   final _wanted = ValueNotifier<String?>(null);
@@ -29,8 +29,8 @@ class _VerseAppState extends State<VerseApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    state.access.addListener(_waitForTrialEnd);
-    _waitForTrialEnd();
+    state.access.addListener(_waitForPeriodEnd);
+    _waitForPeriodEnd();
     _taps = state.widgets.openedVerses.listen((id) => _wanted.value = id);
   }
 
@@ -38,8 +38,8 @@ class _VerseAppState extends State<VerseApp> with WidgetsBindingObserver {
   void dispose() {
     _taps.cancel();
     _wanted.dispose();
-    _trialEnd?.cancel();
-    state.access.removeListener(_waitForTrialEnd);
+    _periodEnd?.cancel();
+    state.access.removeListener(_waitForPeriodEnd);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -49,11 +49,12 @@ class _VerseAppState extends State<VerseApp> with WidgetsBindingObserver {
     if (lifecycle == AppLifecycleState.resumed) state.access.refresh();
   }
 
-  /// Goes back to the free verses on time, also when it stays open.
-  void _waitForTrialEnd() {
-    _trialEnd?.cancel();
-    final left = state.access.trialTimeLeft;
-    _trialEnd = left == null ? null : Timer(left, state.access.timeIsUp);
+  /// Asks Apple when a period ends, also when the app stays open, and goes back
+  /// to the free verses on time.
+  void _waitForPeriodEnd() {
+    _periodEnd?.cancel();
+    final left = state.access.timeLeft;
+    _periodEnd = left == null ? null : Timer(left, state.access.timeIsUp);
   }
 
   @override
@@ -62,7 +63,7 @@ class _VerseAppState extends State<VerseApp> with WidgetsBindingObserver {
     child: ListenableBuilder(
       listenable: state,
       builder: (_, _) => MaterialApp(
-        // When the trial starts or ends, the app begins again with the feed,
+        // When Premium begins or ends, the app begins again with the feed,
         // so no other screen stays open on top.
         key: ValueKey(state.access.isOpen),
         title: appName,

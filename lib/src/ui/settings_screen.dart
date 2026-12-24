@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../data/content.dart';
-import '../services/access.dart';
 import 'bible_list.dart';
 import 'help_screen.dart';
 import 'modules.dart';
@@ -14,9 +13,6 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    final access = state.access;
-    final days = access.trialDaysLeft;
     return AppPage(
       title: 'Settings',
       children: [
@@ -31,21 +27,7 @@ class SettingsScreen extends StatelessWidget {
           detail: 'Step by step, with pictures',
           onTap: () => openScreen(context, const WidgetGuideScreen()),
         ),
-        LinkTile(
-          icon: Icons.all_inclusive_rounded,
-          label: switch (access.level) {
-            AccessLevel.unlocked => 'Everything is open',
-            AccessLevel.trial =>
-              days == 1 ? '1 free day left' : '$days free days left',
-            _ => 'The full app',
-          },
-          detail: switch (access.level) {
-            AccessLevel.notStarted => 'Free 7-day Trial, price and restore',
-            AccessLevel.unlocked => 'You have the full app',
-            _ => 'Price and restore',
-          },
-          onTap: () => openScreen(context, const UnlockScreen()),
-        ),
+        const PremiumTile(),
         if (HelpScreen.isReady)
           LinkTile(
             icon: Icons.mail_rounded,
@@ -90,14 +72,14 @@ const privacyPolicy = [
   (
     'What stays on your iPhone',
     'Your choices, your saved verses, the chapter you read last, the day you '
-        'first opened the app and the date your free trial started are kept '
-        'only on your iPhone. We never receive them.',
+        'first opened the app and the dates of your subscription are kept only '
+        'on your iPhone. We never receive them.',
   ),
   (
-    'Purchases',
-    'Apple handles the free trial and the purchase. The app only learns from '
-        'Apple which of them you have. We never see your name or payment '
-        'details.',
+    'Subscription',
+    'Apple handles the subscription, the free trial and every payment. The app '
+        'only learns from Apple whether you have Premium and until when. We '
+        'never see your name or payment details.',
   ),
   (
     'Photos',
@@ -112,8 +94,9 @@ const privacyPolicy = [
   (
     'Sharing and deleting',
     'There are no ads, accounts, trackers or analytics, so there is nothing to '
-        'share. Deleting the app removes your choices and saved verses. '
-        'Your iPhone may keep the trial date so that the trial is used once.',
+        'share. Deleting the app removes everything it kept on your iPhone. '
+        'It does not cancel a subscription. You can do that in the iPhone '
+        'Settings.',
   ),
 ];
 

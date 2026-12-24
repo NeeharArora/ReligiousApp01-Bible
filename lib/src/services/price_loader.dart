@@ -34,9 +34,10 @@ class PriceLoader extends ChangeNotifier {
     if (_next == null && offer?.isComplete != true) await _start();
   }
 
-  /// Called when the app returns to the front.
+  /// Called when the app returns to the front or the subscription changes,
+  /// because the price and the free trial may be different now.
   Future<void> refresh() async {
-    if (offer != null && !offer!.isComplete) await _start();
+    if (offer != null) await _start();
   }
 
   /// Called by "Try again".
@@ -62,8 +63,12 @@ class PriceLoader extends ChangeNotifier {
     } finally {
       _asking = false;
     }
-    offer = answer;
     isRetrying = false;
+    // A price that has arrived once stays when Apple can't be asked again.
+    if (answer.problem == OfferProblem.noAnswer && offer?.isComplete == true) {
+      return;
+    }
+    offer = answer;
     if (!answer.isComplete && _tries < pauses.length) {
       _next = Timer(pauses[_tries++], _ask);
     }

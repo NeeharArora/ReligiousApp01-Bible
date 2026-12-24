@@ -68,7 +68,7 @@ class AppState extends ChangeNotifier {
   }
 
   /// How many verses are free today: ten on the first day, then one more
-  /// every day. They stay free, also after the trial or a refund.
+  /// every day. They stay free, also after Premium has ended.
   int get freeCount => min(verses.length, _opened);
 
   /// The free verses since the first day, also counting on after the last one.
@@ -78,11 +78,11 @@ class AppState extends ChangeNotifier {
     freeAtStart + max(0, dayNumber(_clock()) - _firstDay),
   );
 
-  /// The day the app was first opened. After a new installation, the day the
-  /// trial started is still known and counts instead.
+  /// The day the app was first opened. After a new installation, Apple still
+  /// knows the day the person subscribed first, and that counts instead.
   int get _firstDay {
-    final trial = access.trialStartedAt;
-    return trial == null ? _firstOpened : min(_firstOpened, dayNumber(trial));
+    final since = access.since;
+    return since == null ? _firstOpened : min(_firstOpened, dayNumber(since));
   }
 
   int get _firstOpened {
@@ -302,8 +302,8 @@ class AppState extends ChangeNotifier {
     theme: color,
     // The app shows its verse of the day from all topics.
     topic: allTopics,
-    dailyOnly: access.level == AccessLevel.notStarted,
-    openUntil: access.level == AccessLevel.unlocked ? null : access.trialEndsAt,
+    dailyOnly: !access.isOpen,
+    openUntil: access.widgetOpenUntil,
     firstDay: _firstDay,
     freeCount: _opened,
     downloadedTexts: bible.isBuiltIn
