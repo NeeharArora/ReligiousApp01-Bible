@@ -16,7 +16,6 @@ import 'package:verse_app/src/ui/help_screen.dart';
 import 'package:verse_app/src/ui/menu_screen.dart';
 import 'package:verse_app/src/ui/modules.dart';
 import 'package:verse_app/src/ui/settings_screen.dart';
-import 'package:verse_app/src/ui/study_note.dart';
 import 'package:verse_app/src/ui/unlock_screen.dart';
 import 'package:verse_app/src/ui/verse_page.dart';
 import 'package:verse_app/src/ui/verse_screen.dart';
@@ -186,6 +185,7 @@ void main() {
     expect(tester.widget<OfferPage>(find.byType(OfferPage)).topic, isNull);
     final offer = tester.getRect(find.byType(OfferPage));
     expect((offer.left, offer.right, offer.bottom), (0, 393, 852));
+    await shot(tester, '19_offer');
     await swipe(tester, down);
     expect(onScreen(tester), app.state.feed(allTopics).last);
 
@@ -244,9 +244,11 @@ void main() {
     lifecycle(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(app.state.freeCount, 11);
-    expect(onScreen(tester).freeRank, 10);
+    final feed = app.state.feed(allTopics);
+    expect(onScreen(tester), feed[0]);
+    expect(feed[0].freeRank, 10);
     await swipe(tester, up);
-    expect(onScreen(tester).freeRank, 0);
+    expect(onScreen(tester), feed[1]);
     await goToTab(tester, 'Hope');
     expect(find.byType(OfferPage).hitTestable(), findsOne);
 
@@ -255,7 +257,7 @@ void main() {
     lifecycle(AppLifecycleState.inactive);
     lifecycle(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-    expect(onScreen(tester).freeRank, 0);
+    expect(onScreen(tester), feed[1]);
   });
 
   phoneTest('tapping the widget opens that verse', (tester) async {
@@ -318,7 +320,7 @@ void main() {
     if (onScreen(tester).study == null) return; // Left out of release builds.
     await tester.tap(find.text('Study note').hitTestable());
     await tester.pumpAndSettle();
-    expect(find.text(studyNoteCredit), findsOne);
+    expect(find.textContaining('License: CC BY-SA 4.0'), findsOne);
     await shot(tester, '05_study_note');
   });
 
@@ -519,6 +521,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(onScreen(tester), feed[0]);
     expect(tester.getTopLeft(find.byType(VersePage).first).dx, 0);
+  });
+
+  phoneTest('the offer never traps anyone at large text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await open(tester, size: const Size(375, 667));
+    await goToTab(tester, 'Hope');
+    final offer = find.byType(OfferPage).hitTestable();
+    for (var i = 0; offer.evaluate().isEmpty; i++) {
+      await swipe(tester, up);
+      expect(i, lessThan(30));
+    }
+    for (var i = 0; i < 12; i++) {
+      await swipe(tester, up);
+    }
+    expect(offer, findsOne);
+    for (var i = 0; offer.evaluate().isNotEmpty; i++) {
+      await swipe(tester, down);
+      expect(i, lessThan(30));
+    }
+    expect(onScreen(tester).topic, 'hope');
+    expect(tester.takeException(), isNull);
   });
 
   phoneTest('VoiceOver can read and turn the pages', (tester) async {
