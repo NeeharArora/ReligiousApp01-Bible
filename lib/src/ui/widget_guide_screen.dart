@@ -30,10 +30,11 @@ class WidgetGuideScreen extends StatelessWidget {
       'Touch and hold your Lock Screen',
       'Unlock it with Face ID first, but stay on that screen.',
     ),
-    ('Tap Customize', 'Then choose the Lock Screen, not the Home Screen.'),
+    ('Tap Customize', 'If iPhone asks which screen, choose the Lock Screen.'),
     (
       'Tap Add Widgets',
-      'It is near the clock. If the space is full, remove a widget first. '
+      'The box is below the clock or near the bottom. If it is full, '
+          'remove a widget first. '
           'Then choose Daily Bible 4u in the list.',
     ),
     (
