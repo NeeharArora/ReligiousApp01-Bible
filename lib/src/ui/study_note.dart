@@ -2,11 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/content.dart';
 
-/// The credit that the CC BY-SA 4.0 license asks for. Keep it with the notes.
-const studyNoteCredit =
-    'Aquifer Open Study Notes © 2026 Mission Mutual, adapted from Tyndale '
-    'Open Study Notes © 2023 Tyndale House Publishers. License: CC BY-SA 4.0.';
-
 /// Opens the second note of a verse, with its credit.
 Future<void> showStudyNote(
   BuildContext context,
