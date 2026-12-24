@@ -104,15 +104,13 @@ jobs:
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" -exportPath "$RUNNER_TEMP/export" \
             -exportOptionsPlist "$RUNNER_TEMP/export.plist" -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "${KEY_ID//[[:space:]]/}" -authenticationKeyIssuerID "${ISSUER//[[:space:]]/}"
-      # Without the shared group the widget would stay empty, so look before uploading.
+      # Apple accepts a build whose widget no iPhone would list, so look before uploading.
       - name: Check the signed app
         run: |
           mkdir "$RUNNER_TEMP/signed" && ditto -xk "$RUNNER_TEMP"/export/*.ipa "$RUNNER_TEMP/signed"
           app="$RUNNER_TEMP/signed/Payload/Runner.app"
           codesign --verify --deep --strict "$app"
-          for part in "$app" "$app/PlugIns/VerseWidgetExtension.appex"; do
-            codesign -d --entitlements - --xml "$part" 2>/dev/null | grep -q "group.$BUNDLE_ID" || { echo "::error::$(basename "$part") lost its shared group."; exit 1; }
-          done
+          python3 tool/check_widget/inspect_app.py "$app" --signed
       - name: Upload
         env:
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
