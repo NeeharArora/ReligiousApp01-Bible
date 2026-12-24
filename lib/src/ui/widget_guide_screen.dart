@@ -15,11 +15,12 @@ class WidgetGuideScreen extends StatelessWidget {
     ),
     (
       'Tap Edit in the top corner',
-      'Then tap Add Widget. On iOS 17, tap the + button instead.',
+      'Then tap Add Widget. On iOS 17 there is no Edit: tap the + button.',
     ),
     (
-      'Search for this app',
-      'Swipe to see the small, medium and large sizes, then tap Add Widget.',
+      'Search for Daily Bible',
+      'Tap Daily Bible 4u. Swipe to see the small, medium and large sizes, '
+          'then tap Add Widget.',
     ),
     ('Tap Done', 'Drag the widget first if you want it somewhere else.'),
   ];
@@ -61,6 +62,14 @@ class WidgetGuideScreen extends StatelessWidget {
       intro: 'A Bible verse on your Home Screen, in the colors you choose.',
       children: [
         steps('Add it', _add, 0),
+        const Tile(
+          title: 'Not in the list?',
+          padding: EdgeInsets.fromLTRB(20, 8, 20, 20),
+          child: Text(
+            'Open this app once, then restart your iPhone and look again. '
+            'A new app can take a few minutes to appear in the list.',
+          ),
+        ),
         steps('Change what it shows', _change, _add.length),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),

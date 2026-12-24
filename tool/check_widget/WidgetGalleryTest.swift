@@ -2,23 +2,21 @@ import XCTest
 
 /// Does what a person does: opens the widget list, searches for the app, adds
 /// the widget and taps it. It drives the Home Screen, not the app.
+@MainActor
 final class WidgetGalleryTest: XCTestCase {
-  private let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-  private let app = XCUIApplication(bundleIdentifier: "com.dailybible4u.app")
-  private let name = "Daily Bible 4u"
+  private lazy var home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+  private lazy var app = XCUIApplication(bundleIdentifier: "com.dailybible4u.app")
+  private let appName = "Daily Bible 4u"
   private var step = 0
 
-  override func setUp() {
-    continueAfterFailure = false
-  }
-
   func testWidgetIsInTheListAndOpensTheApp() throws {
+    continueAfterFailure = false
     app.terminate()
     XCUIDevice.shared.press(.home)
     sleep(1)
 
     // The page with the app has free room below it.
-    let icon = home.icons[name].firstMatch
+    let icon = home.icons[appName].firstMatch
     for _ in 0..<4 where !(icon.exists && icon.isHittable) { home.swipeLeft() }
     picture("home")
     try need(icon, "The app is not on the Home Screen")
@@ -40,27 +38,26 @@ final class WidgetGalleryTest: XCTestCase {
     picture("list")
     search.tap()
     search.typeText("Daily Bible")
-    let found = home.descendants(matching: .any).matching(
-      NSPredicate(format: "label BEGINSWITH %@ AND elementType != %d", name, XCUIElement.ElementType.icon.rawValue)
+    let matches = home.descendants(matching: .any).matching(
+      NSPredicate(format: "label BEGINSWITH %@ AND elementType != %lu", appName, XCUIElement.ElementType.icon.rawValue)
     )
     // The list is filled in the background after an app is installed.
     let end = Date(timeIntervalSinceNow: 60)
     var result: XCUIElement?
     while result == nil && Date() < end {
-      result = found.allElementsBoundByIndex.first { $0.isHittable }
+      result = matches.allElementsBoundByIndex.first { $0.isHittable }
       if result == nil { sleep(2) }
     }
     picture("search")
-    guard let result else { return try fail("The app is not in the widget list") }
-    result.tap()
+    guard let found = result else { return try fail("The app is not in the widget list") }
+    found.tap()
 
     let about = home.staticTexts["A Bible verse on your Home Screen."].firstMatch
     try need(about, "The widget's page did not open")
     sleep(3)  // Until the preview is drawn.
     picture("widget-page")
-    let addThis = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'"))
-      .allElementsBoundByIndex.first { $0.isHittable }
-    guard let addThis else { return try fail("The widget can't be added") }
+    let buttons = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'"))
+    guard let addThis = buttons.allElementsBoundByIndex.first(where: { $0.isHittable }) else { return try fail("The widget can't be added") }
     addThis.tap()
     sleep(3)
     let done = home.buttons["Done"].firstMatch
@@ -68,10 +65,10 @@ final class WidgetGalleryTest: XCTestCase {
     sleep(5)
     picture("added")
 
-    let widget = home.icons.allElementsBoundByIndex.first {
-      $0.frame.width > 120 && $0.isHittable && $0.label.contains(name)
+    let large = home.icons.allElementsBoundByIndex.first {
+      $0.frame.width > 120 && $0.isHittable && $0.label.contains(appName)
     }
-    guard let widget else { return try fail("The widget is not on the Home Screen") }
+    guard let widget = large else { return try fail("The widget is not on the Home Screen") }
 
     widget.press(forDuration: 1.5)
     let change = home.buttons["Edit Widget"].firstMatch
