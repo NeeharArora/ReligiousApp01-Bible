@@ -35,8 +35,12 @@ final class WidgetGalleryTest: XCTestCase {
 
     let search = home.searchFields.firstMatch
     try need(search, "The widget list did not open", 20)
+    sleep(3)  // Until the list has slid up. A tap before that is lost.
     picture("list")
-    search.tap()
+    for _ in 0..<4 {
+      search.tap()
+      if home.keyboards.firstMatch.waitForExistence(timeout: 4) { break }
+    }
     search.typeText("Daily Bible")
     let matches = home.descendants(matching: .any).matching(
       NSPredicate(format: "label BEGINSWITH %@ AND elementType != %lu", appName, XCUIElement.ElementType.icon.rawValue)

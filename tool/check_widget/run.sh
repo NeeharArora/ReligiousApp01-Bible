@@ -43,7 +43,7 @@ if [ $result != 0 ] || [ -n "${WIDGET_LOG:-}" ]; then
   xcrun simctl spawn "$device" log show --last 7m --info --style compact \
     --predicate '(process == "chronod" AND category IN {"descriptor","extensions-verbose","session"} AND eventMessage CONTAINS "dailybible4u") OR (process == "VerseWidgetExtension" AND messageType IN {16,17})' \
     | cut -c1-330 | head -100
-  for f in $(ls -t ~/Library/Logs/DiagnosticReports/*Widget* 2> /dev/null | head -2); do head -c 6000 "$f"; done
+  for f in $(ls -t ~/Library/Logs/DiagnosticReports/VerseWidget* 2> /dev/null | head -2); do head -c 6000 "$f"; done
 fi
 [ $result = 0 ] && echo "The widget was found, added and tapped." || echo "::error::The widget check failed."
 exit $result
