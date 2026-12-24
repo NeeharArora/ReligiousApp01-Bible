@@ -42,7 +42,7 @@ class WidgetGuideScreen extends StatelessWidget {
     final about = state.access.isOpen
         ? 'You can add more than one widget and give each its own topic.'
         : 'The widget shows your newest free verse, a new one each day. '
-              'Choosing a topic, or more verses a day, is in the full app.';
+              'Choosing a topic, or more verses a day, is in Premium.';
     Widget steps(String title, List<(String, String)> steps, int first) => Tile(
       title: title,
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),

@@ -95,7 +95,7 @@ Future<Uint8List> renderWallpaper(WallpaperPainter painter, Size pixels) async {
 }
 
 /// Wallpapers are drawn by the app, so there are no picture rights to clear.
-/// Everyone can try them out. Saving one is part of the full app.
+/// Everyone can try them out. Saving one is part of Premium.
 class WallpaperScreen extends StatefulWidget {
   const WallpaperScreen({super.key});
 
@@ -168,9 +168,7 @@ class _WallpaperScreenState extends State<WallpaperScreen> {
             ? () => _save(painter)
             : () => openScreen(
                 context,
-                const UnlockScreen(
-                  headline: 'Saving wallpapers is in the full app',
-                ),
+                const UnlockScreen(headline: 'Saving wallpapers is in Premium'),
               ),
         child: Text(_saving ? 'Saving…' : 'Save to Photos'),
       ),

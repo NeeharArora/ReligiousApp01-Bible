@@ -839,7 +839,7 @@ void main() {
       await shot(tester, '10_bible_free');
       await tester.tap(find.text('John 15'));
       await tester.pumpAndSettle();
-      expect(find.text('John 15 is in the full app'), findsOne);
+      expect(find.text('John 15 is in Premium'), findsOne);
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('John 14'), findsOne);
@@ -870,7 +870,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('John 4'));
       await tester.pumpAndSettle();
-      expect(find.text('John 4 is in the full app'), findsOne);
+      expect(find.text('John 4 is in Premium'), findsOne);
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('John 3, free'));
@@ -884,7 +884,7 @@ void main() {
         tester,
         const BibleScreen(book: 'GEN', chapter: 1, verse: 1),
       );
-      expect(find.text('Genesis 1 is in the full app'), findsOne);
+      expect(find.text('Genesis 1 is in Premium'), findsOne);
       expect(find.textContaining('In the beginning'), findsNothing);
       expect(app.state.readingPlace, (book: 'JHN', chapter: 14));
       await tester.tap(find.text(subscribe));
@@ -901,7 +901,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save to Photos'));
     await tester.pumpAndSettle();
-    expect(find.text('Saving wallpapers is in the full app'), findsOne);
+    expect(find.text('Saving wallpapers is in Premium'), findsOne);
   });
 
   testWidgets('settings let everyone choose the Bible', (tester) async {

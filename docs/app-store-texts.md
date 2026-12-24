@@ -66,7 +66,6 @@ No ads, no account and no tracking. Your choices and saved verses stay on your i
 • An animated arrow shows how to move through the verses: swipe up for the next one, down to go back.
 • Premium is now a monthly subscription. New subscribers get 7 days free.
 • Your free verses stay free: ten from the first day, and a new one every day.
-• Fixed: the widget now appears in the iPhone's list of widgets.
 
 ## Subscription in App Store Connect
 
@@ -74,7 +73,7 @@ No ads, no account and no tracking. Your choices and saved verses stay on your i
 - Product ID: premium_monthly
 - Reference name: Premium Monthly
 - Display name (30): Premium Monthly
-- Description (45): All 300 verses, both Bibles, widget options
+- Description (45): All verses, both Bibles, widget, wallpapers
 - Length: 1 month. Price: $9.99 in the United States.
 - Introductory offer: free, 1 week, for new subscribers, in all countries.
 - App Review screenshot: `7-premium.png` from the "App Store pictures" run. It shows the purchase page before subscribing, with the name, price, length and free days.

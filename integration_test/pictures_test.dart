@@ -11,7 +11,7 @@ import 'package:verse_app/src/ui/swipe_arrow.dart';
 
 /// What the app keeps while a subscription runs. The same keys as in
 /// lib/src/services/access.dart.
-const premiumUntilKey = 'premium_until', premiumIsTrialKey = 'premium_is_trial';
+const premiumUntilKey = 'premium_until', premiumIsTrialKey = 'premium_trial';
 
 /// Walks through the app in the iPhone simulator. At each stop the app answers
 /// on port 8127 with the picture's name and waits until tool/take_pictures.sh

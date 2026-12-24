@@ -10,7 +10,6 @@ import 'package:verse_app/src/data/bible.dart';
 import 'package:verse_app/src/app_state.dart';
 import 'package:verse_app/src/data/content.dart';
 import 'package:verse_app/src/ui/bible_screen.dart';
-import 'package:verse_app/src/services/shop.dart';
 import 'package:verse_app/src/ui/card_theme.dart';
 import 'package:verse_app/src/ui/colors_screen.dart';
 import 'package:verse_app/src/ui/help_screen.dart';
@@ -58,7 +57,8 @@ Future<TestApp> open(
   return app;
 }
 
-Map<String, Object> get bought => {'unlocked': true};
+Map<String, Object> get bought =>
+    subscribedUntil(now.add(const Duration(days: 30)));
 
 /// The verse on the page that is on screen.
 Verse onScreen(WidgetTester tester) => tester
@@ -100,7 +100,11 @@ Future<void> openFromMenu(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
-Map<String, Object> get trial => {'trial_started_at': startedToday};
+Map<String, Object> get trial => subscribedUntil(
+  now.add(const Duration(days: 7)),
+  isTrial: true,
+  willRenew: false,
+);
 
 void main() {
   setUpAll(() async {
@@ -416,7 +420,7 @@ void main() {
     );
 
     // Starting the trial opens everything and leads back to the feed.
-    await tester.runAsync(() => app.shop.buy(ShopProduct.trial));
+    await tester.runAsync(() => app.access.buy());
     await tester.pumpAndSettle();
     expect(app.state.access.isOpen, isTrue);
     expect(onScreen(tester), app.state.feed(allTopics).first);
@@ -610,7 +614,7 @@ void main() {
       },
     );
     await goToTab(tester, 'Menu');
-    expect(find.textContaining('7 days left'), findsOne);
+    expect(find.textContaining('Free until'), findsOne);
     expect(find.text('John 3:16'), findsNothing);
     await shot(tester, '07_menu_trial');
     await tester.tap(find.text('Psalm 23:1'));

@@ -183,7 +183,7 @@ class _BibleScreenState extends State<BibleScreen> {
 }
 
 UnlockScreen _offerFor(String book, int chapter) =>
-    UnlockScreen(headline: '${chapterName(book, chapter)} is in the full app');
+    UnlockScreen(headline: '${chapterName(book, chapter)} is in Premium');
 
 void _openOffer(BuildContext context, String book, int chapter) =>
     openScreen(context, _offerFor(book, chapter));
@@ -364,7 +364,7 @@ class _VerseLine extends StatelessWidget {
                       state.canOpen(card)
                           ? VerseScreen(verse: card)
                           : const UnlockScreen(
-                              headline: 'This explanation is in the full app',
+                              headline: 'This explanation is in Premium',
                             ),
                     ),
                   ),
@@ -519,7 +519,7 @@ class _BookPickerState extends State<BookPicker> {
       title: 'Books',
       intro: isOpen
           ? null
-          : 'The chapters around your free verses are marked. The full app '
+          : 'The chapters around your free verses are marked. Premium '
                 'opens both complete Bibles.',
       children: [
         Pills(
@@ -599,7 +599,7 @@ class _ChapterButton extends StatelessWidget {
         : _openOffer(context, book, chapter);
     return Semantics(
       label: '${chapterName(book, chapter)}${isMarked ? ', free' : ''}',
-      hint: isOpen ? null : 'In the full app',
+      hint: isOpen ? null : 'In Premium',
       excludeSemantics: true,
       button: true,
       onTap: pick,
