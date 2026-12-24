@@ -56,6 +56,8 @@ class MenuPage extends StatelessWidget {
             header: true,
             child: Text(
               appName,
+              textScaler: MediaQuery.textScalerOf(context)
+                  .clamp(maxScaleFactor: 1.4),
               style: text.headlineMedium?.copyWith(fontSize: 32),
             ),
           ),
@@ -67,7 +69,11 @@ class MenuPage extends StatelessWidget {
               ? 2
               : 3,
           children: [
-            _Way(Icons.menu_book_outlined, 'Bible', () => open(_bible(state))),
+            _Way(
+              Icons.auto_stories_outlined,
+              'Bible',
+              () => open(_bible(state)),
+            ),
             _Way(
               Icons.widgets_outlined,
               'Widget',

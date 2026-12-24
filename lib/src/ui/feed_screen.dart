@@ -146,8 +146,7 @@ class _FeedScreenState extends State<FeedScreen>
                     key: ValueKey((topic, _round)),
                     topic: topic,
                     verses: _feeds[topic]!,
-                    firstPage: _places[topic] ?? 0,
-                    onPage: (page) => _places[topic] = page,
+                    places: _places,
                   ),
               ],
             ),
@@ -209,14 +208,14 @@ class _TopicFeed extends StatefulWidget {
     super.key,
     required this.topic,
     required this.verses,
-    required this.firstPage,
-    required this.onPage,
+    required this.places,
   });
 
   final String topic;
   final List<Verse> verses;
-  final int firstPage;
-  final ValueChanged<int> onPage;
+
+  /// Where each topic was left. This one starts there and keeps it up to date.
+  final Map<String, int> places;
 
   @override
   State<_TopicFeed> createState() => _TopicFeedState();
@@ -224,7 +223,7 @@ class _TopicFeed extends StatefulWidget {
 
 class _TopicFeedState extends State<_TopicFeed> {
   late final _pages = PageController(
-    initialPage: widget.firstPage,
+    initialPage: widget.places[widget.topic] ?? 0,
     // The feed screen remembers the place itself.
     keepPage: false,
   );
@@ -255,7 +254,7 @@ class _TopicFeedState extends State<_TopicFeed> {
       // Prepares the pages beside this one, so that swiping never waits.
       allowImplicitScrolling: true,
       itemCount: isOpen ? null : verses.length + 1,
-      onPageChanged: widget.onPage,
+      onPageChanged: (page) => widget.places[widget.topic] = page,
       itemBuilder: (context, page) {
         if (!isOpen && page == verses.length) {
           return PrimaryScrollController.none(

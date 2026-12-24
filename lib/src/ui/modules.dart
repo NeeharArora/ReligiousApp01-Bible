@@ -55,6 +55,7 @@ ThemeData appTheme(Brightness brightness) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
+      elevation: 0,
       backgroundColor: const Color(0xFF1D1D1F),
       contentTextStyle: text.bodyMedium?.copyWith(
         fontSize: 15,
@@ -67,7 +68,7 @@ ThemeData appTheme(Brightness brightness) {
             ? BorderSide.none
             : const BorderSide(color: Color(0xFF4A4A50)),
       ),
-      insetPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      insetPadding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
     ),
     textTheme: text.copyWith(
       headlineMedium: bold(text.headlineMedium, 34, -.8),
@@ -111,11 +112,26 @@ ThemeData appTheme(Brightness brightness) {
   );
 }
 
-/// A short message above the bottom bar.
-void say(BuildContext context, String message, {SnackBarAction? action}) =>
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(message), action: action));
+/// A short message near the bottom, [above] the bar that is there.
+void say(
+  BuildContext context,
+  String message, {
+  SnackBarAction? action,
+  double above = 0,
+}) => ScaffoldMessenger.of(context)
+  ..clearSnackBars()
+  ..showSnackBar(
+    SnackBar(
+      content: Text(message),
+      action: action,
+      margin: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        12 + above + MediaQuery.viewPaddingOf(context).bottom,
+      ),
+    ),
+  );
 
 void openScreen(BuildContext context, Widget screen) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));

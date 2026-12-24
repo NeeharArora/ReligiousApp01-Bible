@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
@@ -153,6 +155,7 @@ class _Panel extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: LayoutBuilder(
               builder: (context, box) => Semantics(
+                container: true,
                 customSemanticsActions: {
                   const CustomSemanticsAction(label: 'Next verse'): ?onNext,
                   const CustomSemanticsAction(label: 'Previous verse'):
@@ -244,6 +247,9 @@ class _Buttons extends StatelessWidget {
                 isSaved
                     ? 'Removed from your saved verses.'
                     : 'Saved. Find it in the menu.',
+                above: MediaQuery.textScalerOf(context)
+                    .clamp(maxScaleFactor: 1.6)
+                    .scale(58),
               );
             },
           ),
@@ -282,7 +288,8 @@ class _Meaning extends StatelessWidget {
   final String source;
   final bool showHint;
 
-  static const _top = 8.0, _side = 22.0, _hintHeight = 30.0;
+  static const _study = 'Study note';
+  static const _top = 8.0, _side = 22.0, _hintHeight = 32.0;
 
   @override
   Widget build(BuildContext context) {
@@ -324,14 +331,20 @@ class _Meaning extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final width = box.maxWidth - _side * 2;
+        final link = verse.study == null
+            ? 0.0
+            : 14 +
+                  _measure(
+                    _study,
+                    small.copyWith(fontWeight: FontWeight.w600),
+                  ).width;
+        final credits =
+            _measure(basis, small, width).height +
+            _measure(source, small, width - link).height;
         final others =
-            _height(verse.reference, title, width) +
-            _height('$source\n$basis', small, width) +
-            (verse.study == null ? 0 : _touch) +
-            _top +
-            5 +
-            9 +
-            6;
+            _measure(verse.reference, title, width).height +
+            math.max(credits, link == 0 ? 0 : _touch) +
+            (_top + 5 + 9 + 10);
         double? fit(double room) => room <= 0
             ? null
             : fittingSize(verse.note, note, Size(width, room), body.scale(13));
@@ -347,24 +360,17 @@ class _Meaning extends StatelessWidget {
               const SizedBox(height: 5),
               _Plain(verse.note, sized(note, size ?? note.fontSize!)),
               const SizedBox(height: 9),
-              _Plain('$source\n$basis', small),
               if (verse.study case final study?)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(_touch, _touch),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      textStyle: small.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    onPressed: () => showStudyNote(context, study),
-                    child: const Text(
-                      'Study note',
-                      textScaler: TextScaler.noScaling,
-                    ),
-                  ),
-                ),
+                _WithLink(
+                  label: _study,
+                  style: small.copyWith(fontWeight: FontWeight.w600),
+                  onTap: () => showStudyNote(context, study),
+                  above: _Plain(basis, small),
+                  beside: _Plain(source, small),
+                  room: link,
+                )
+              else
+                _Plain('$basis\n$source', small),
             ],
           ),
         );
@@ -412,14 +418,18 @@ class _Meaning extends StatelessWidget {
     );
   }
 
-  static double _height(String text, TextStyle style, double width) {
+  static Size _measure(
+    String text,
+    TextStyle style, [
+    double width = double.infinity,
+  ]) {
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: width);
-    final height = painter.height;
+    final size = painter.size;
     painter.dispose();
-    return height;
+    return size;
   }
 }
 
@@ -432,6 +442,64 @@ class _Plain extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Text(text, style: style, textScaler: TextScaler.noScaling);
+}
+
+/// Two lines with a quiet link at the end of the second. The link reaches up
+/// over the first line, so that it is easy to hit without taking more space.
+class _WithLink extends StatelessWidget {
+  const _WithLink({
+    required this.label,
+    required this.style,
+    required this.onTap,
+    required this.above,
+    required this.beside,
+    required this.room,
+  });
+  final String label;
+  final TextStyle style;
+  final VoidCallback onTap;
+  final Widget above, beside;
+
+  /// How wide the link is, with the gap before it.
+  final double room;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: _touch),
+    child: Stack(
+      alignment: Alignment.bottomLeft,
+      children: [
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            above,
+            Padding(
+              padding: EdgeInsets.only(right: room),
+              child: beside,
+            ),
+          ],
+        ),
+        Positioned(
+          right: 0,
+          bottom: 0,
+          child: TextButton(
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: const Size(_touch, _touch),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              alignment: Alignment.bottomRight,
+              splashFactory: NoSplash.splashFactory,
+              overlayColor: Colors.transparent,
+              textStyle: style,
+            ),
+            onPressed: onTap,
+            child: Text(label, textScaler: TextScaler.noScaling),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Softens the lower edge, to show that the text goes on.
