@@ -3,10 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
-import 'services/access.dart';
-import 'ui/home_screen.dart';
+import 'ui/feed_screen.dart';
 import 'ui/modules.dart';
-import 'ui/unlock_screen.dart';
 
 /// The name under the icon and in the App Store.
 const appName = 'Daily Bible 4u';
@@ -23,16 +21,23 @@ class _VerseAppState extends State<VerseApp> with WidgetsBindingObserver {
   AppState get state => widget.state;
   Timer? _trialEnd;
 
+  /// The verse tapped on the Home Screen widget, until the feed shows it.
+  final _wanted = ValueNotifier<String?>(null);
+  late final StreamSubscription<String> _taps;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     state.access.addListener(_waitForTrialEnd);
     _waitForTrialEnd();
+    _taps = state.widgets.openedVerses.listen((id) => _wanted.value = id);
   }
 
   @override
   void dispose() {
+    _taps.cancel();
+    _wanted.dispose();
     _trialEnd?.cancel();
     state.access.removeListener(_waitForTrialEnd);
     WidgetsBinding.instance.removeObserver(this);
@@ -44,7 +49,7 @@ class _VerseAppState extends State<VerseApp> with WidgetsBindingObserver {
     if (lifecycle == AppLifecycleState.resumed) state.access.refresh();
   }
 
-  /// Locks the app on time, also when it stays open.
+  /// Goes back to the free verses on time, also when it stays open.
   void _waitForTrialEnd() {
     _trialEnd?.cancel();
     final left = state.access.trialTimeLeft;
@@ -56,20 +61,16 @@ class _VerseAppState extends State<VerseApp> with WidgetsBindingObserver {
     notifier: state,
     child: ListenableBuilder(
       listenable: state,
-      builder: (_, _) {
-        final access = state.access;
-        final locked = access.level == AccessLevel.ended;
-        return MaterialApp(
-          // Starting the trial, locking or unlocking starts again from the first screen, so no
-          // other screen stays open on top.
-          key: ValueKey((access.isOpen, locked)),
-          title: appName,
-          debugShowCheckedModeBanner: false,
-          theme: appTheme(Brightness.light),
-          darkTheme: appTheme(Brightness.dark),
-          home: locked ? const UnlockScreen() : const HomeScreen(),
-        );
-      },
+      builder: (_, _) => MaterialApp(
+        // When the trial starts or ends, the app begins again with the feed,
+        // so no other screen stays open on top.
+        key: ValueKey(state.access.isOpen),
+        title: appName,
+        debugShowCheckedModeBanner: false,
+        theme: appTheme(Brightness.light),
+        darkTheme: appTheme(Brightness.dark),
+        home: FeedScreen(wanted: _wanted),
+      ),
     ),
   );
 }

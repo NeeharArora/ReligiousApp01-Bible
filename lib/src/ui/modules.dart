@@ -4,15 +4,20 @@ import 'card_theme.dart';
 
 /// The building blocks that every screen is made from.
 
-const _tileRadius = 24.0;
+const _tileRadius = 20.0;
+
+/// The bar on top of the verses, the same in light and dark mode.
+const barColor = Color(0xFF141416);
+const barQuiet = Color(0xFFB5B5BD);
+const barGold = Color(0xFFF4D680);
 
 /// Neutral grays, so that the verse cards bring the color.
 ThemeData appTheme(Brightness brightness) {
   final light = brightness == Brightness.light;
   final ink = light ? const Color(0xFF1D1D1F) : const Color(0xFFF5F5F7);
-  final page = light ? const Color(0xFFF5F5F7) : const Color(0xFF000000);
-  final tile = light ? const Color(0xFFFFFFFF) : const Color(0xFF1C1C1E);
-  final quiet = light ? const Color(0xFF6E6E73) : const Color(0xFFA1A1A6);
+  final page = light ? const Color(0xFFFFFFFF) : const Color(0xFF141416);
+  final tile = light ? const Color(0xFFF1F1F4) : const Color(0xFF242428);
+  final quiet = light ? const Color(0xFF5F5F66) : const Color(0xFFA9A9B1);
   final line = light ? const Color(0xFFE3E3E8) : const Color(0xFF38383A);
   final scheme =
       ColorScheme.fromSeed(
@@ -26,8 +31,8 @@ ThemeData appTheme(Brightness brightness) {
         onSurfaceVariant: quiet,
         surfaceContainerLow: tile,
         surfaceContainerHighest: light
-            ? const Color(0xFFE8E8ED)
-            : const Color(0xFF2C2C2E),
+            ? const Color(0xFFE6E6EB)
+            : const Color(0xFF34343A),
         outline: quiet,
         outlineVariant: line,
       );
@@ -47,6 +52,22 @@ ThemeData appTheme(Brightness brightness) {
       backgroundColor: page,
       foregroundColor: ink,
       scrolledUnderElevation: 0,
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: const Color(0xFF1D1D1F),
+      contentTextStyle: text.bodyMedium?.copyWith(
+        fontSize: 15,
+        color: const Color(0xFFFFFFFF),
+      ),
+      actionTextColor: barGold,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: light
+            ? BorderSide.none
+            : const BorderSide(color: Color(0xFF4A4A50)),
+      ),
+      insetPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
     ),
     textTheme: text.copyWith(
       headlineMedium: bold(text.headlineMedium, 34, -.8),
@@ -89,6 +110,12 @@ ThemeData appTheme(Brightness brightness) {
     ),
   );
 }
+
+/// A short message above the bottom bar.
+void say(BuildContext context, String message, {SnackBarAction? action}) =>
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(message), action: action));
 
 void openScreen(BuildContext context, Widget screen) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));

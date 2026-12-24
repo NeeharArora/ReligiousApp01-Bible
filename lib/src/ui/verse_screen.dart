@@ -1,35 +1,23 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../app_state.dart';
 import '../data/content.dart';
-import 'verse_card.dart';
+import 'modules.dart';
+import 'verse_page.dart';
 
-/// One verse card on a screen of its own.
+/// One verse on a screen of its own, with a way back.
 class VerseScreen extends StatelessWidget {
   const VerseScreen({super.key, required this.verse});
   final Verse verse;
 
   @override
-  Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    final shown = state.textOf(verse);
-    final look = state.lookOf(verse);
-    return Scaffold(
-      appBar: AppBar(toolbarHeight: 48),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-          child: VerseCard(
-            verse: verse,
-            text: shown.text,
-            source: shown.source,
-            theme: look.theme,
-            motif: look.motif,
-            isSaved: state.isSaved(verse.id),
-            onSave: () => state.toggleSaved(verse.id),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      toolbarHeight: 46,
+      backgroundColor: barColor,
+      foregroundColor: Colors.white,
+      systemOverlayStyle: SystemUiOverlayStyle.light,
+    ),
+    body: VersePage(verse: verse),
+  );
 }

@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../data/books.dart';
 import 'bible_screen.dart';
 import 'modules.dart';
+import 'verse_screen.dart';
 
-/// Every verse the person has saved, from the cards and from the Bibles.
+/// Every verse the person has saved, from the feed and from the Bibles.
 class SavedScreen extends StatelessWidget {
   const SavedScreen({super.key});
 
@@ -16,21 +18,15 @@ class SavedScreen extends StatelessWidget {
     return AppPage(
       title: 'Saved',
       intro: saved.isEmpty
-          ? 'Nothing saved yet. Tap the bookmark on a card, or tap any verse '
-                'in the Bible, to keep it here.'
+          ? 'Nothing saved yet. Tap the bookmark on a verse, or tap any '
+                'verse in the Bible, to keep it here.'
           : null,
       children: [
         for (final place in saved)
           Tile(
             key: ValueKey(place.id),
             padding: const EdgeInsets.fromLTRB(20, 16, 8, 18),
-            onTap: () {
-              final (:book, :chapter, :verse) = state.placeInBible(place).parts;
-              openScreen(
-                context,
-                BibleScreen(book: book, chapter: chapter, verse: verse),
-              );
-            },
+            onTap: () => openPlace(context, state, place),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -44,17 +40,14 @@ class SavedScreen extends StatelessWidget {
                       icon: const Icon(Icons.bookmark_rounded),
                       onPressed: () {
                         state.toggleSaved(place.id);
-                        ScaffoldMessenger.of(context)
-                          ..clearSnackBars()
-                          ..showSnackBar(
-                            SnackBar(
-                              content: Text('${place.reference} removed'),
-                              action: SnackBarAction(
-                                label: 'Undo',
-                                onPressed: () => state.toggleSaved(place.id),
-                              ),
-                            ),
-                          );
+                        say(
+                          context,
+                          '${place.reference} removed',
+                          action: SnackBarAction(
+                            label: 'Undo',
+                            onPressed: () => state.toggleSaved(place.id),
+                          ),
+                        );
                       },
                     ),
                   ],
@@ -71,4 +64,18 @@ class SavedScreen extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Opens a saved verse with its explanation, or in its chapter when it has
+/// none.
+void openPlace(BuildContext context, AppState state, VersePlace place) {
+  final verse = state.cardAt(place);
+  if (verse != null && state.canOpen(verse)) {
+    return openScreen(context, VerseScreen(verse: verse));
+  }
+  final at = state.placeInBible(place);
+  openScreen(
+    context,
+    BibleScreen(book: at.book, chapter: at.chapter, verse: at.verse),
+  );
 }
