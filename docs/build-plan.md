@@ -30,3 +30,26 @@ iPhone only. Flutter's `package:material_ui` widgets, no new state library.
 
 ## Joining
 Each agent commits on its own branch. The lead merges, runs all tests, looks at every screen, then the Mac build and TestFlight.
+
+# Build plan: version 1.2.0 (after Neehar's test of 1.1.0)
+
+Neehar's three points: the widget is not in the iPhone's widget list; payment is $9.99 a month and not one time; an animated arrow shows that verses slide up and down. Where this differs from the plan above, this counts.
+
+## Facts for everyone
+- One auto-renewing subscription, `premium_monthly`, "Premium Monthly", $9.99 a month, in the group "Daily Bible 4u Premium". New subscribers get Apple's introductory offer: 7 days free, then $9.99 a month until they cancel. `trial_7day` and `full_unlock` are no longer used by the app.
+- Free as before: ten verses, one more each day, the chapters around them, saving, sharing, Bible and color choice, the widget with the newest free verse. Paid ("Premium"): all 300 verses, both complete Bibles, the widget options, saving wallpapers.
+- When Premium ends, the person keeps the free verses.
+- Guideline 3.1.2: the purchase page shows the name, the length, what is included, the billed amount as the most prominent price, the length of the free trial and what is charged after it, that it renews until cancelled and how to cancel, Restore, Terms of Use (Apple's standard EULA, https://www.apple.com/legal/internet-services/itunes/dev/stdeula/) and the privacy policy. The free trial never stands out more than the price.
+- `Access`: `level` is `AccessLevel.free`, `.trial` or `.premium`; `isOpen`; `endsAt` (end of the paid or free period); `willRenew`.
+
+## Agent 1: widget
+`ios/VerseWidget/*`, `ios/Runner.xcodeproj`, `.github/workflows/*`, `tool/add_widget_target.rb`, `tool/check_widget*`, `ios/RunnerTests` or a new UI test target, `lib/src/ui/widget_guide_screen.dart`, `test/widget_test.dart` (new).
+1. Prove the cause, then fix it. 2. A check on GitHub's Mac that opens the widget list and finds the app, so it can't break unseen. 3. Next: the release workflow inspects the signed widget.
+
+## Agent 2: subscription
+`lib/src/services/*`, `lib/src/app_state.dart`, `lib/src/app.dart`, `lib/main.dart`, `lib/src/ui/{unlock_screen,menu_screen,settings_screen}.dart`, `ios/Runner/*`, `docs/privacy-policy.md`, `test/{support,logic_test,access_test}.dart`, `test/shots_access/`.
+1. Shop and access. 2. Purchase page. 3. Manage subscription. 4. Widget keeps working when a subscription renews without the app being opened.
+
+## Agent 3: arrow and texts
+`lib/src/ui/{feed_screen,verse_page,swipe_arrow,verse_screen,help_screen,modules}.dart`, `test/screens_test.dart`, `test/shots/`, `integration_test/`, `tool/{take_pictures.sh,frame_pictures.py,build_site.py}`, `docs/` except the privacy policy and this plan, `README.md`, `pubspec.yaml` version.
+1. The arrow. 2. App Store texts, support page and reviewer notes for the subscription. 3. App Store pictures.
