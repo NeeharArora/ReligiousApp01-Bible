@@ -8,15 +8,27 @@ Touch and hold an empty part of your Home Screen. Tap Edit, then Add Widget, and
 
 ## How do I set a wallpaper?
 
-In the app, open Wallpapers, choose one and save it to your photos. Then open Photos, tap Share and choose Use as Wallpaper. Apple does not let apps change the wallpaper themselves.
+In the app, open Wallpapers, choose one and save it to your photos. Saving is part of the full app. Then open Photos, tap Share and choose Use as Wallpaper. Apple does not let apps change the wallpaper themselves.
+
+## What is free?
+
+Ten verses with their explanations are open from the first day, one for each topic. A new free verse opens every day after that. They stay free, and so do the Bible chapters around them, saving, sharing, and choosing the Bible and the colors. The widget shows your newest free verse.
+
+## What is in the full app?
+
+All 300 verses with explanations, both complete Bibles, the widget options for topic and how often the verse changes, and saving wallpapers.
 
 ## How does the free trial work?
 
-Everything opens for 7 days after you accept the free 7-day Trial. Then the app locks until you buy it once. It is not a subscription, and you are never charged automatically.
+The full app opens for 7 days after you accept the free 7-day Trial. After that you are back to your free verses, unless you buy the full app once. It is not a subscription, and you are never charged automatically.
+
+## The app shows no price. What can I do?
+
+The price comes from the App Store. Check your internet connection and tap Try again. If your iPhone does not allow purchases, look in the iPhone Settings under Screen Time. Your free verses stay open in the meantime.
 
 ## I bought the app on another iPhone. How do I get it back?
 
-Sign in with the same Apple Account, open the app, go to the purchase screen in Settings and tap Restore purchase.
+Sign in with the same Apple Account, open the app, tap The full app in Settings and tap Restore purchase.
 
 ## Can I get a refund?
 

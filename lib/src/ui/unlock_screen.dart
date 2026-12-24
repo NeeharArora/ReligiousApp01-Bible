@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -127,14 +129,18 @@ class _OfferState extends State<_Offer> {
             children: [
               Semantics(
                 header: true,
-                child: Text(
-                  _headline(access),
-                  style: TextStyle(
-                    fontSize: 32,
-                    height: 1.1,
-                    letterSpacing: -.64,
-                    fontWeight: FontWeight.w700,
-                    color: _theme.ink,
+                // Large text grows this less, so that the offer stays in sight.
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.7,
+                  child: _Balanced(
+                    _headline(access),
+                    style: TextStyle(
+                      fontSize: 32,
+                      height: 1.1,
+                      letterSpacing: -.64,
+                      fontWeight: FontWeight.w700,
+                      color: _theme.ink,
+                    ),
                   ),
                 ),
               ),
@@ -192,7 +198,13 @@ class _OfferState extends State<_Offer> {
             'free verses, and the rest closes unless you buy the app once.',
         'Nothing is charged automatically.',
       ],
-      AccessLevel.ended => [free, full],
+      AccessLevel.ended => [
+        widget.headline == null && !isAll
+            ? 'Your ${state.freeCount} free verses stay open, and a new one '
+                  'opens every day.'
+            : free,
+        full,
+      ],
       AccessLevel.notStarted => [
         free,
         full,
@@ -263,6 +275,43 @@ class _OfferState extends State<_Offer> {
           onPressed: () => openScreen(context, const HelpScreen()),
         ),
     ],
+  );
+}
+
+/// Text with rows of similar length, so that no word stands alone at the end.
+class _Balanced extends StatelessWidget {
+  const _Balanced(this.text, {required this.style});
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout(maxWidth: box.maxWidth);
+      final height = painter.height;
+      var width = box.maxWidth;
+      while (width > box.maxWidth / 2) {
+        painter.layout(maxWidth: width - 8);
+        if (painter.height > height) break;
+        width -= 8;
+      }
+      painter.dispose();
+      return Align(
+        alignment: Alignment.centerLeft,
+        heightFactor: 1,
+        child: SizedBox(
+          width: width,
+          child: Text(text, style: style),
+        ),
+      );
+    },
   );
 }
 
@@ -449,6 +498,7 @@ class _FullPageState extends State<_FullPage> {
     decoration: BoxDecoration(gradient: _theme.gradient),
     child: SafeArea(
       top: false,
+      bottom: false,
       child: LayoutBuilder(
         builder: (_, box) => NotificationListener<ScrollNotification>(
           onNotification: (scroll) => _handOn(context, scroll),
@@ -461,9 +511,12 @@ class _FullPageState extends State<_FullPage> {
                 minWidth: box.maxWidth,
               ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 20,
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  20,
+                  24,
+                  // Scrolls on under the home indicator.
+                  max(20, MediaQuery.paddingOf(context).bottom),
                 ),
                 child: widget.child,
               ),

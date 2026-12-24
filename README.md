@@ -1,10 +1,13 @@
 # Daily Bible 4u
 
-A Flutter app for iPhone: swipeable Bible verse cards with an explanation on the back, a Home Screen
-widget, and wallpapers. Android has not been started.
+A Flutter app for iPhone: full-screen Bible verses with an explanation to swipe through, both Bibles
+they come from, a Home Screen widget, and wallpapers. Android has not been started.
+
+Ten verses are free from the first day and one more every day (`AppState.freeCount`). The free 7-day
+Trial, and then a one-time purchase, open the rest.
 
 - `lib/` is the app. `ios/VerseWidget/` is the widget, written in Swift.
-- `content/verses.txt` lists the cards by topic, and `content/notes.txt` holds our own notes. Run `tool/build_assets.py` after changing them.
+- `content/verses.txt` lists the verses by topic, and `content/notes.txt` holds our own notes. Run `tool/build_assets.py` after changing them.
 - `downloads/` holds Bibles that people can download from Settings.
 
 ## Build
@@ -19,7 +22,7 @@ widget, and wallpapers. Android has not been started.
 
 ## Release
 
-The [App Store launch kit](https://claude.ai/artifact/4TL1eKTfZ9BHVmo9j8uoA1) has every step and all App Store texts.
+The [App Store launch kit](https://claude.ai/artifact/4TL1eKTfZ9BHVmo9j8uoA1) has every step. The App Store texts are in `docs/app-store-texts.md`.
 
 - "Send to App Store Connect" signs and uploads the app. It leaves the study notes out unless their owners have agreed.
 - `tool/build_site.py` makes the public privacy and support pages.
