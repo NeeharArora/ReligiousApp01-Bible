@@ -27,9 +27,14 @@ The [App Store launch kit](https://claude.ai/artifact/4TL1eKTfZ9BHVmo9j8uoA1) ha
 - "Send to App Store Connect" signs and uploads the app. It leaves the study notes out unless their owners have agreed.
 - `tool/build_site.py` makes the public privacy and support pages.
 
-## Sources
+## Sources and rights
 
-Study notes: Aquifer Open Study Notes © 2026 Mission Mutual, adapted from Tyndale Open Study Notes
-© 2023 Tyndale House Publishers, CC BY-SA 4.0. Our notes are based on Matthew Henry's Concise
-Commentary (public domain). The World English Bible is from eBible.org
-and the Berean Standard Bible from bereanbible.com/bsb.txt.
+Study notes (`content/gathered.json`, `assets/verses.json`): Aquifer Open Study Notes © 2026 Mission
+Mutual, adapted from Tyndale Open Study Notes © 2023 Tyndale House Publishers, licensed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changed here: only the notes for the
+chosen verses are kept, without formatting and links. The App Store version leaves them out.
+
+Our own notes are based on Matthew Henry's Concise Commentary (public domain). The World English
+Bible is from eBible.org and the Berean Standard Bible from bereanbible.com/bsb.txt, both public domain.
+
+The app's code, own notes and design may be read here, but no license to reuse them is given.
