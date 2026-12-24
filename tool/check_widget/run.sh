@@ -20,6 +20,12 @@ if [ -z "${AS_BUILT:-}" ]; then
   codesign --force --sign - --preserve-metadata=entitlements "$app"
   python3 "$root/tool/check_widget/inspect_app.py" "$app" || exit 1
 fi
+# With BUILD_ONLY the app gets this widget, and another Mac can try it AS_BUILT.
+if [ -n "${BUILD_ONLY:-}" ]; then
+  rm -rf "$root/build/ios/iphonesimulator/Runner.app"
+  cp -R "$app" "$root/build/ios/iphonesimulator/Runner.app"
+  exit
+fi
 
 xcrun simctl bootstatus "$device" -b > /dev/null
 xcrun simctl uninstall "$device" com.dailybible4u.app 2> /dev/null

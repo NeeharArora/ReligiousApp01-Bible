@@ -16,7 +16,7 @@ on:
         type: string
         default: macos-26
       widget_only:
-        description: Only check that the widget can be found and added, on this iOS version, such as 26 or 18
+        description: Only check that the widget can be found and added, on this iOS version: 26, 18, 27 or 27-new
         type: string
         default: ''
 
@@ -109,9 +109,10 @@ jobs:
   # A person must find the widget in the Home Screen's list. Opening the app shows nothing about that.
   widget:
     if: github.event_name == 'workflow_dispatch' && inputs.widget_only
-    # iOS 18 simulators are only on the older Mac.
-    runs-on: ${{ inputs.widget_only == '18' && 'macos-15' || 'macos-26' }}
-    timeout-minutes: 15
+    # Each Mac has the simulators of its own time. 18 and 27 try the app that 26 built, as the
+    # App Store version is built. 27-new builds it with Xcode 27 instead.
+    runs-on: ${{ inputs.widget_only == '18' && 'macos-15' || startsWith(inputs.widget_only, '27') && 'xcode-27' || 'macos-26' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Start the simulator
@@ -121,7 +122,7 @@ jobs:
           if [ -d /Applications/Xcode_26.3.app ] && [ "$IOS" = 18 ]; then sudo xcode-select -s /Applications/Xcode_26.3.app; fi
           xcodebuild -version
           xcrun simctl list runtimes
-          device=$(tool/check_widget/newest_iphone.py "$IOS")
+          device=$(tool/check_widget/newest_iphone.py "${IOS%-new}")
           echo "DEVICE=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device"
       # First, because it is quick and shows mistakes in the check itself.
@@ -133,33 +134,23 @@ jobs:
         id: built
         with:
           path: build/ios/iphonesimulator/Runner.app
-          key: simulator-app-${{ runner.os }}-26-${{ hashFiles('lib/**', 'assets/**', 'pubspec.lock', 'ios/Runner/**', 'ios/Flutter/*.xcconfig') }}
+          key: widget-app-${{ inputs.widget_only == '27-new' && '27' || '26' }}-${{ hashFiles('ios/VerseWidget/**', 'ios/Runner.xcodeproj/**', 'lib/**', 'assets/**', 'pubspec.lock', 'ios/Runner/**', 'ios/Flutter/*.xcconfig') }}
       # The older Mac opens the app that the newer one built, so run 26 before 18.
       - name: Build the app
-        if: inputs.widget_only != '18' || steps.built.outputs.cache-hit != 'true'
-        env:
-          ONLY_CONFIG: ${{ steps.built.outputs.cache-hit == 'true' && '--config-only' || '' }}
+        if: steps.built.outputs.cache-hit != 'true'
         run: |
           git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
           flutter pub get
-          flutter build ios --simulator --debug $ONLY_CONFIG $DEFINES
+          flutter build ios --simulator --debug $DEFINES
+          BUILD_ONLY=1 tool/check_widget/run.sh "$DEVICE" out/widget
       - uses: actions/cache/save@v4
         if: steps.built.outputs.cache-hit != 'true'
         with:
           path: build/ios/iphonesimulator/Runner.app
           key: ${{ steps.built.outputs.cache-primary-key }}
-      - name: Look inside the iPhone form of the widget
-        if: inputs.widget_only != '18'
-        run: |
-          xcodebuild -quiet -project ios/Runner.xcodeproj -target VerseWidgetExtension -configuration Release \
-            -sdk iphoneos SYMROOT="$PWD/out/device" DEPLOYMENT_POSTPROCESSING=YES CODE_SIGNING_ALLOWED=NO
-          rm -rf out/Device.app && mkdir -p out/Device.app/PlugIns
-          cp build/ios/iphonesimulator/Runner.app/Info.plist out/Device.app/
-          cp -R out/device/Release-iphoneos/VerseWidgetExtension.appex out/Device.app/PlugIns/
-          python3 tool/check_widget/inspect_app.py out/Device.app
       - name: Find, add and tap the widget
         run: tool/check_widget/run.sh "$DEVICE" out/widget
         env:
           WIDGET_LOG: 1
-          AS_BUILT: ${{ inputs.widget_only == '18' && '1' || '' }}
+          AS_BUILT: 1
