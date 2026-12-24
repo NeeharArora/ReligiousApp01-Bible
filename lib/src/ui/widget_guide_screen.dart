@@ -25,6 +25,24 @@ class WidgetGuideScreen extends StatelessWidget {
     ('Tap Done', 'Drag the widget first if you want it somewhere else.'),
   ];
 
+  static const _lock = [
+    (
+      'Touch and hold your Lock Screen',
+      'Unlock it with Face ID first, but stay on that screen.',
+    ),
+    ('Tap Customize', 'Then choose the Lock Screen, not the Home Screen.'),
+    (
+      'Tap Add Widgets',
+      'It is near the clock. If the space is full, remove a widget first. '
+          'Then choose Daily Bible 4u in the list.',
+    ),
+    (
+      'Tap the verse or the small circle',
+      'Then tap Done. To put the verse reference above the clock instead, '
+          'tap the date.',
+    ),
+  ];
+
   static const _change = [
     ('Touch and hold the widget', 'A short menu opens.'),
     (
@@ -59,9 +77,16 @@ class WidgetGuideScreen extends StatelessWidget {
     );
     return AppPage(
       title: 'Verse widget',
-      intro: 'A Bible verse on your Home Screen, in the colors you choose.',
+      intro:
+          'A Bible verse on your Home Screen, in the colors you choose, '
+          'and on your Lock Screen.',
       children: [
-        steps('Add it', _add, 0),
+        steps('Add it to your Home Screen', _add, 0),
+        steps(
+          'Add it to your Lock Screen',
+          _lock,
+          _add.length + _change.length,
+        ),
         const Tile(
           title: 'Not in the list?',
           padding: EdgeInsets.fromLTRB(20, 8, 20, 20),
@@ -76,7 +101,8 @@ class WidgetGuideScreen extends StatelessWidget {
           child: Text(
             '$about '
             'If your Home Screen icons are tinted, iPhone replaces the widget '
-            'colors with your tint.',
+            'colors with your tint. On the Lock Screen, iPhone always chooses '
+            'the color.',
             style: text.bodyMedium,
           ),
         ),
@@ -189,6 +215,11 @@ class _PhonePainter extends CustomPainter {
       }
     }
 
+    void clock() {
+      block(const Rect.fromLTWH(27, 14, 30, 3), 1.5, apps);
+      block(const Rect.fromLTWH(17, 22, 50, 15), 5, colors.outline);
+    }
+
     void touch(Offset at) {
       canvas.drawCircle(
         at,
@@ -227,10 +258,34 @@ class _PhonePainter extends CustomPainter {
           block(Rect.fromLTWH(15, 66 + i * 12, 24, 3), 1.5, apps);
           block(Rect.fromLTWH(48, 66 + i * 12, 20, 3), 1.5, colors.primary);
         }
-      default:
+      case 6:
         verseWidget(_widgetBox);
         grid(2);
         touch(const Offset(42, 98));
+      case 7:
+        clock();
+        touch(const Offset(42, 82));
+      case 8:
+        clock();
+        block(const Rect.fromLTWH(20, 98, 44, 14), 7, colors.primary);
+        block(const Rect.fromLTWH(29, 103.5, 26, 3), 1.5, colors.onPrimary);
+      case 9:
+        clock();
+        canvas.drawRRect(
+          round(const Rect.fromLTWH(12, 46, 60, 22), 6),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..color = colors.primary,
+        );
+        block(const Rect.fromLTWH(38, 56, 8, 2), 1, colors.primary);
+        block(const Rect.fromLTWH(41, 53, 2, 8), 1, colors.primary);
+      default:
+        clock();
+        for (final (i, w) in [22.0, 36.0, 30.0].indexed) {
+          block(Rect.fromLTWH(12, 48 + i * 7, w, 3), 1.5, colors.onSurface);
+        }
+        canvas.drawCircle(const Offset(63, 56), 9, fill..color = apps);
     }
   }
 

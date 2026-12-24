@@ -1,4 +1,4 @@
-# App Store texts for version 1.2.0
+# App Store texts for version 1.3.0
 
 Copy these into App Store Connect. The limits count characters.
 
@@ -36,7 +36,7 @@ FREE
 • A new free verse every day after that
 • The Bible chapters around your free verses
 • Saving, sharing, and the choice of Bible and colors
-• A Home Screen widget with your newest free verse
+• Home Screen and Lock Screen widgets with your newest free verse
 Your free verses stay free.
 
 PREMIUM
@@ -63,6 +63,7 @@ No ads, no account and no tracking. Your choices and saved verses stay on your i
 
 ## What's New
 
+• The verse is now on your Lock Screen too, in three sizes.
 • An animated arrow shows how to move through the verses: swipe up for the next one, down to go back.
 • Premium is now a monthly subscription. New subscribers get 7 days free.
 • Your free verses stay free: ten from the first day, and a new one every day.
@@ -108,6 +109,7 @@ WIDGET
 3. Tap Edit, then Add Widget. On iOS 17, tap the + button instead.
 4. Search for Daily Bible 4u and add the widget.
 5. To change it, touch and hold the widget and tap Edit Widget.
+6. For the Lock Screen: touch and hold it, tap Customize, choose the Lock Screen, tap Add Widgets and choose Daily Bible 4u.
 The widget sells nothing and does not mention the subscription.
 
 WALLPAPERS

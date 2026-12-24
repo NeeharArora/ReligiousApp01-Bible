@@ -57,7 +57,7 @@ final class WidgetGalleryTest: XCTestCase {
     guard let found = result else { return try fail("The app is not in the widget list") }
     found.tap()
 
-    let about = home.staticTexts["A Bible verse on your Home Screen."].firstMatch
+    let about = home.staticTexts["A Bible verse on your Home Screen or Lock Screen."].firstMatch
     try need(about, "The widget's page did not open")
     sleep(3)  // Until the preview is drawn.
     picture("widget-page")
@@ -93,6 +93,76 @@ final class WidgetGalleryTest: XCTestCase {
     }
     sleep(8)
     picture("opened")
+  }
+
+  /// Adds the widget below the clock, as a person does on the Lock Screen.
+  func testWidgetCanBeAddedToTheLockScreen() throws {
+    continueAfterFailure = false
+    app.terminate()
+    let lock = NSSelectorFromString("pressLockButton")
+    XCUIDevice.shared.perform(lock)
+    sleep(3)
+    XCUIDevice.shared.perform(lock)  // Wakes the screen again.
+    sleep(2)
+    picture("locked")
+    let middle = home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+    let customize = home.buttons["Customize"].firstMatch
+    for _ in 0..<3 where !customize.exists {
+      middle.press(forDuration: 2)
+      _ = customize.waitForExistence(timeout: 6)
+    }
+    picture("customize")
+    try need(customize, "The Lock Screen can't be customized")
+    customize.tap()
+    sleep(3)
+    picture("which-screen")
+    let board = XCUIApplication(bundleIdentifier: "com.apple.PosterBoard")
+    let places = [home, board]
+    func find(_ words: String) -> XCUIElement? {
+      let end = Date(timeIntervalSinceNow: 20)
+      while Date() < end {
+        for place in places where place.exists {
+          let all = place.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS[c] %@", words)).allElementsBoundByIndex
+          if let element = all.first(where: { $0.isHittable }) { return element }
+        }
+        sleep(2)
+      }
+      return nil
+    }
+    func see(_ problem: String) throws -> Never {
+      picture("problem")
+      for place in places where place.exists {
+        for line in place.debugDescription.split(separator: "\n") where line.contains("label:") {
+          print("SEEN", line.trimmingCharacters(in: .whitespaces).prefix(170))
+        }
+      }
+      XCTFail(problem)
+      throw XCTSkip(problem)
+    }
+    guard let add = find("Add Widgets") else { try see("No place for widgets") }
+    add.tap()
+    sleep(4)
+    picture("lock-list")
+    for _ in 0..<5 {
+      let seen = places.contains { place in
+        place.exists && place.descendants(matching: .any)
+          .matching(NSPredicate(format: "label BEGINSWITH %@", appName)).allElementsBoundByIndex
+          .contains { $0.isHittable }
+      }
+      if seen { break }
+      home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).press(
+        forDuration: 0.1, thenDragTo: home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)))
+      sleep(1)
+    }
+    guard let row = find(appName) else { try see("The app is not in the Lock Screen's list") }
+    row.tap()
+    sleep(4)
+    picture("lock-sizes")
+    guard let widget = find("Verse") else { try see("The app has no Lock Screen widgets") }
+    widget.tap()
+    sleep(4)
+    picture("lock-added")
   }
 
   private func need(_ element: XCUIElement, _ problem: String, _ seconds: Double = 10) throws {

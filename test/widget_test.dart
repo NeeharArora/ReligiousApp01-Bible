@@ -32,6 +32,9 @@ void main() {
       'Search for Daily Bible',
       'Not in the list?',
       'Open this app once, then restart your iPhone',
+      'Add it to your Lock Screen',
+      '2. Tap Customize',
+      'Tap Add Widgets',
       'Tap Edit Widget',
     ]) {
       await tester.scrollUntilVisible(

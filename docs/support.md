@@ -6,6 +6,8 @@ Answers to common questions. If yours is not here, write to us at the address be
 
 Touch and hold an empty part of your Home Screen. Tap Edit, then Add Widget, and search for the app. On iOS 17, tap the + button instead of Edit. To change what the widget shows, touch and hold it and tap Edit Widget.
 
+For the Lock Screen, unlock your iPhone but stay on the Lock Screen. Touch and hold it, tap Customize and choose the Lock Screen. Tap Add Widgets, choose Daily Bible 4u and tap the size you want.
+
 ## How do I set a wallpaper?
 
 In the app, open Wallpapers, choose one and save it to your photos. Saving is part of Premium. Then open Photos, tap Share and choose Use as Wallpaper. Apple does not let apps change the wallpaper themselves.

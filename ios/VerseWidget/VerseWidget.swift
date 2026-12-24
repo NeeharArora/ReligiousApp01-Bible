@@ -159,6 +159,13 @@ struct VerseEntry: TimelineEntry {
   let bible: String
   let theme: WidgetTheme
 
+  /// The book's short name and the verse, such as PSA and 23:1.
+  var shortReference: (book: String, verse: String) {
+    let parts = id.split(separator: "-", maxSplits: 1).map(String.init)
+    guard parts.count == 2 else { return ("", reference) }
+    return (parts[0], parts[1].replacingOccurrences(of: "-", with: ":"))
+  }
+
   /// Opens this verse in the app. The plugin only reads links with `homeWidget`.
   var link: URL? { URL(string: "verseapp://verse?id=\(id)&homeWidget") }
 
@@ -339,6 +346,53 @@ struct WidgetTheme {
   }
 }
 
+/// The Lock Screen draws these in one color of its own, so they have no theme.
+struct LockScreenVerseView: View {
+  @Environment(\.widgetFamily) private var family
+  let entry: VerseEntry
+
+  var body: some View {
+    content
+      .widgetURL(entry.link)
+      .containerBackground(for: .widget) { Color.clear }
+  }
+
+  @ViewBuilder private var content: some View {
+    switch family {
+    case .accessoryInline:
+      Label(entry.reference, systemImage: "book.closed.fill")
+    case .accessoryCircular:
+      ZStack {
+        AccessoryWidgetBackground()
+        VStack(spacing: 0) {
+          Image(systemName: "book.closed.fill").font(.system(size: 13))
+          Text(entry.shortReference.book).font(.system(size: 12, weight: .bold))
+          Text(entry.shortReference.verse).font(.system(size: 12, weight: .semibold))
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .padding(5)
+      }
+      .accessibilityElement()
+      .accessibilityLabel(entry.reference)
+    default:
+      VStack(alignment: .leading, spacing: 1) {
+        Text(entry.reference)
+          .font(.system(size: 13, weight: .bold))
+          .widgetAccentable()
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+        // A long verse ends in dots. A tap opens all of it.
+        Text(entry.text)
+          .font(.system(size: 14, weight: .medium))
+          .multilineTextAlignment(.leading)
+          .minimumScaleFactor(0.8)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+  }
+}
+
 struct VerseWidgetView: View {
   @Environment(\.widgetFamily) private var family
   let entry: VerseEntry
@@ -352,6 +406,15 @@ struct VerseWidgetView: View {
   }
 
   var body: some View {
+    switch family {
+    case .accessoryInline, .accessoryCircular, .accessoryRectangular:
+      LockScreenVerseView(entry: entry)
+    default:
+      card
+    }
+  }
+
+  private var card: some View {
     VStack(alignment: .leading, spacing: family == .systemLarge ? 14 : 6) {
       Text(entry.text)
         .font(.system(size: textSize, weight: .bold))
@@ -385,7 +448,10 @@ struct VerseWidget: Widget {
       VerseWidgetView(entry: entry)
     }
     .configurationDisplayName("Verse")
-    .description("A Bible verse on your Home Screen.")
-    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+    .description("A Bible verse on your Home Screen or Lock Screen.")
+    .supportedFamilies([
+      .systemSmall, .systemMedium, .systemLarge,
+      .accessoryRectangular, .accessoryCircular, .accessoryInline,
+    ])
   }
 }
