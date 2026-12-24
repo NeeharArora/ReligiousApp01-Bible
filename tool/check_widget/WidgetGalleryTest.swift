@@ -1,0 +1,116 @@
+import XCTest
+
+/// Does what a person does: opens the widget list, searches for the app, adds
+/// the widget and taps it. It drives the Home Screen, not the app.
+final class WidgetGalleryTest: XCTestCase {
+  private let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+  private let app = XCUIApplication(bundleIdentifier: "com.dailybible4u.app")
+  private let name = "Daily Bible 4u"
+  private var step = 0
+
+  override func setUp() {
+    continueAfterFailure = false
+  }
+
+  func testWidgetIsInTheListAndOpensTheApp() throws {
+    app.terminate()
+    XCUIDevice.shared.press(.home)
+    sleep(1)
+
+    // The page with the app has free room below it.
+    let icon = home.icons[name].firstMatch
+    for _ in 0..<4 where !(icon.exists && icon.isHittable) { home.swipeLeft() }
+    picture("home")
+    try need(icon, "The app is not on the Home Screen")
+
+    // Touching free room starts the editing.
+    let edit = home.buttons["Edit"].firstMatch
+    for height in [0.62, 0.5, 0.75] where !edit.exists {
+      home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: height)).press(forDuration: 2)
+      _ = edit.waitForExistence(timeout: 4)
+    }
+    picture("editing")
+    if edit.exists { edit.tap() }  // iOS 17 has the button for adding right here.
+    let add = home.buttons["Add Widget"].firstMatch
+    try need(add, "No button Add Widget")
+    add.tap()
+
+    let search = home.searchFields.firstMatch
+    try need(search, "The widget list did not open", 20)
+    picture("list")
+    search.tap()
+    search.typeText("Daily Bible")
+    let found = home.descendants(matching: .any).matching(
+      NSPredicate(format: "label BEGINSWITH %@ AND elementType != %d", name, XCUIElement.ElementType.icon.rawValue)
+    )
+    // The list is filled in the background after an app is installed.
+    let end = Date(timeIntervalSinceNow: 60)
+    var result: XCUIElement?
+    while result == nil && Date() < end {
+      result = found.allElementsBoundByIndex.first { $0.isHittable }
+      if result == nil { sleep(2) }
+    }
+    picture("search")
+    guard let result else { return try fail("The app is not in the widget list") }
+    result.tap()
+
+    let about = home.staticTexts["A Bible verse on your Home Screen."].firstMatch
+    try need(about, "The widget's page did not open")
+    sleep(3)  // Until the preview is drawn.
+    picture("widget-page")
+    let addThis = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'"))
+      .allElementsBoundByIndex.first { $0.isHittable }
+    guard let addThis else { return try fail("The widget can't be added") }
+    addThis.tap()
+    sleep(3)
+    let done = home.buttons["Done"].firstMatch
+    if done.waitForExistence(timeout: 5) { done.tap() } else { XCUIDevice.shared.press(.home) }
+    sleep(5)
+    picture("added")
+
+    let widget = home.icons.allElementsBoundByIndex.first {
+      $0.frame.width > 120 && $0.isHittable && $0.label.contains(name)
+    }
+    guard let widget else { return try fail("The widget is not on the Home Screen") }
+
+    widget.press(forDuration: 1.5)
+    let change = home.buttons["Edit Widget"].firstMatch
+    try need(change, "The widget has no choices")
+    change.tap()
+    let topic = home.descendants(matching: .any)
+      .matching(NSPredicate(format: "label BEGINSWITH 'Topic'")).firstMatch
+    try need(topic, "The widget's choices did not open")
+    sleep(1)
+    picture("choices")
+    XCUIDevice.shared.press(.home)
+    sleep(2)
+
+    widget.tap()
+    guard app.wait(for: .runningForeground, timeout: 30) else {
+      return try fail("A tap on the widget did not open the app")
+    }
+    sleep(8)
+    picture("opened")
+  }
+
+  private func need(_ element: XCUIElement, _ problem: String, _ seconds: Double = 10) throws {
+    if !element.waitForExistence(timeout: seconds) { try fail(problem) }
+  }
+
+  private func fail(_ problem: String) throws {
+    picture("problem")
+    for line in home.debugDescription.split(separator: "\n") where line.contains("label:") {
+      print("SEEN", line.trimmingCharacters(in: .whitespaces).prefix(170))
+    }
+    XCTFail(problem)
+    throw XCTSkip(problem)
+  }
+
+  private func picture(_ name: String) {
+    step += 1
+    print("STEP \(step) \(name)")
+    guard let folder = ProcessInfo.processInfo.environment["PICTURES"] else { return }
+    try? XCUIScreen.main.screenshot().pngRepresentation
+      .write(to: URL(fileURLWithPath: "\(folder)/\(step)-\(name).png"))
+  }
+}

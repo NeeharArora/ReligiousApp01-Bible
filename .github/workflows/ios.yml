@@ -11,6 +11,10 @@ on:
         description: Also open the app in the iPhone simulator and take a picture
         type: boolean
         default: false
+      widget_only:
+        description: Only check that the widget can be found and added, on this iOS version, such as 26 or 18
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -37,7 +41,7 @@ jobs:
 
   build:
     needs: check
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && !inputs.widget_only
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -93,3 +97,47 @@ jobs:
           name: app-store-pictures
           path: out/pictures
           if-no-files-found: ignore
+
+  # A person must find the widget in the Home Screen's list. Opening the app shows nothing about that.
+  widget:
+    if: github.event_name == 'workflow_dispatch' && inputs.widget_only
+    # iOS 18 simulators are only on the older Mac.
+    runs-on: ${{ inputs.widget_only == '18' && 'macos-15' || 'macos-26' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the simulator
+        env:
+          IOS: ${{ inputs.widget_only }}
+        run: |
+          if [ -d /Applications/Xcode_26.3.app ] && [ "$IOS" = 18 ]; then sudo xcode-select -s /Applications/Xcode_26.3.app; fi
+          xcodebuild -version
+          xcrun simctl list runtimes
+          device=$(tool/check_widget/newest_iphone.py "$IOS")
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
+      - uses: actions/cache@v4
+        id: built
+        with:
+          path: build/ios/iphonesimulator/Runner.app
+          key: simulator-app-${{ runner.os }}-${{ inputs.widget_only }}-${{ hashFiles('lib/**', 'assets/**', 'pubspec.lock', 'ios/Runner/**', 'ios/Flutter/*.xcconfig') }}
+      - name: Build the app
+        env:
+          ONLY_CONFIG: ${{ steps.built.outputs.cache-hit == 'true' && '--config-only' || '' }}
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          flutter pub get
+          flutter build ios --simulator --debug $ONLY_CONFIG $DEFINES
+      - name: Look inside the iPhone form of the widget
+        run: |
+          xcodebuild -quiet -project ios/Runner.xcodeproj -target VerseWidgetExtension -configuration Release \
+            -sdk iphoneos SYMROOT="$PWD/out/device" DEPLOYMENT_POSTPROCESSING=YES CODE_SIGNING_ALLOWED=NO
+          rm -rf out/Device.app && mkdir -p out/Device.app/PlugIns
+          cp build/ios/iphonesimulator/Runner.app/Info.plist out/Device.app/
+          cp -R out/device/Release-iphoneos/VerseWidgetExtension.appex out/Device.app/PlugIns/
+          python3 tool/check_widget/inspect_app.py out/Device.app
+      - name: Find, add and tap the widget
+        run: tool/check_widget/run.sh "$DEVICE" out/widget
+        env:
+          WIDGET_LOG: 1
