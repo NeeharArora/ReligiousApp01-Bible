@@ -3,8 +3,8 @@
 A Flutter app for iPhone: full-screen Bible verses with an explanation to swipe through, both Bibles
 they come from, a Home Screen widget, and wallpapers. Android has not been started.
 
-Ten verses are free from the first day and one more every day (`AppState.freeCount`). The free 7-day
-Trial, and then a one-time purchase, open the rest.
+Ten verses are free from the first day and one more every day (`AppState.freeCount`). Premium, a
+monthly subscription (`premium_monthly`, with 7 free days for new subscribers), opens the rest.
 
 - `lib/` is the app. `ios/VerseWidget/` is the widget, written in Swift.
 - `content/verses.txt` lists the verses by topic, and `content/notes.txt` holds our own notes. Run `tool/build_assets.py` after changing them.
