@@ -11,12 +11,15 @@ rm -rf "$app" && cp -R "$root/build/ios/iphonesimulator/Runner.app" "$app"
 
 # Flutter can't build the App Store form for a simulator, but the widget can be:
 # optimized and stripped, because that is where widgets get lost.
-xcodebuild -quiet -project "$root/ios/Runner.xcodeproj" -target VerseWidgetExtension -configuration Release \
-  -sdk iphonesimulator -arch arm64 SYMROOT="$folder/build" DEPLOYMENT_POSTPROCESSING=YES || exit 1
-rm -rf "$app/PlugIns/VerseWidgetExtension.appex"
-cp -R "$folder/build/Release-iphonesimulator/VerseWidgetExtension.appex" "$app/PlugIns/"
-codesign --force --sign - --preserve-metadata=entitlements "$app"
-python3 "$root/tool/check_widget/inspect_app.py" "$app" || exit 1
+# With AS_BUILT the one inside the app is kept.
+if [ -z "${AS_BUILT:-}" ]; then
+  xcodebuild -quiet -project "$root/ios/Runner.xcodeproj" -target VerseWidgetExtension -configuration Release \
+    -sdk iphonesimulator -arch arm64 SYMROOT="$folder/build" DEPLOYMENT_POSTPROCESSING=YES || exit 1
+  rm -rf "$app/PlugIns/VerseWidgetExtension.appex"
+  cp -R "$folder/build/Release-iphonesimulator/VerseWidgetExtension.appex" "$app/PlugIns/"
+  codesign --force --sign - --preserve-metadata=entitlements "$app"
+  python3 "$root/tool/check_widget/inspect_app.py" "$app" || exit 1
+fi
 
 xcrun simctl bootstatus "$device" -b > /dev/null
 xcrun simctl uninstall "$device" com.dailybible4u.app 2> /dev/null

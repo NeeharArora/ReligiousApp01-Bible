@@ -125,8 +125,10 @@ jobs:
         id: built
         with:
           path: build/ios/iphonesimulator/Runner.app
-          key: simulator-app-${{ runner.os }}-${{ inputs.widget_only }}-${{ hashFiles('lib/**', 'assets/**', 'pubspec.lock', 'ios/Runner/**', 'ios/Flutter/*.xcconfig') }}
+          key: simulator-app-${{ runner.os }}-26-${{ hashFiles('lib/**', 'assets/**', 'pubspec.lock', 'ios/Runner/**', 'ios/Flutter/*.xcconfig') }}
+      # The older Mac opens the app that the newer one built, so run 26 before 18.
       - name: Build the app
+        if: inputs.widget_only != '18' || steps.built.outputs.cache-hit != 'true'
         env:
           ONLY_CONFIG: ${{ steps.built.outputs.cache-hit == 'true' && '--config-only' || '' }}
         run: |
@@ -140,6 +142,7 @@ jobs:
           path: build/ios/iphonesimulator/Runner.app
           key: ${{ steps.built.outputs.cache-primary-key }}
       - name: Look inside the iPhone form of the widget
+        if: inputs.widget_only != '18'
         run: |
           xcodebuild -quiet -project ios/Runner.xcodeproj -target VerseWidgetExtension -configuration Release \
             -sdk iphoneos SYMROOT="$PWD/out/device" DEPLOYMENT_POSTPROCESSING=YES CODE_SIGNING_ALLOWED=NO
@@ -151,3 +154,4 @@ jobs:
         run: tool/check_widget/run.sh "$DEVICE" out/widget
         env:
           WIDGET_LOG: 1
+          AS_BUILT: ${{ inputs.widget_only == '18' && '1' || '' }}
