@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:verse_app/src/app.dart';
 import 'package:verse_app/src/data/bible.dart';
 import 'package:verse_app/src/app_state.dart';
@@ -16,6 +17,7 @@ import 'package:verse_app/src/ui/help_screen.dart';
 import 'package:verse_app/src/ui/menu_screen.dart';
 import 'package:verse_app/src/ui/modules.dart';
 import 'package:verse_app/src/ui/settings_screen.dart';
+import 'package:verse_app/src/ui/swipe_arrow.dart';
 import 'package:verse_app/src/ui/unlock_screen.dart';
 import 'package:verse_app/src/ui/verse_page.dart';
 import 'package:verse_app/src/ui/verse_screen.dart';
@@ -35,8 +37,10 @@ void phoneTest(String name, WidgetTesterCallback test) => testWidgets(
 Future<void> shot(WidgetTester tester, String name) =>
     expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/$name.png'));
 
+/// Opens the app. With [settles] off, at its very first picture.
 Future<TestApp> open(
   WidgetTester tester, {
+  bool settles = true,
   Map<String, Object> saved = const {},
   Size size = const Size(393, 852),
 }) async {
@@ -50,7 +54,7 @@ Future<TestApp> open(
   addTearDown(tester.view.reset);
   final app = (await tester.runAsync(() => makeApp(saved: saved)))!;
   await tester.pumpWidget(VerseApp(state: app.state));
-  await tester.pumpAndSettle();
+  if (settles) await tester.pumpAndSettle();
   return app;
 }
 
@@ -137,6 +141,183 @@ void main() {
     expect(onScreen(tester), feed[1]);
   });
 
+  final onUp = find.text('Swipe up for the next verse').hitTestable();
+  final onBoth = find.text('Swipe up or down').hitTestable();
+  final arrow = find.byType(SwipeArrow).hitTestable();
+  const calm = FakeAccessibilityFeatures(reduceMotion: true);
+  const learned = {SwipeLessons.turnsKey: SwipeLessons.enough};
+
+  /// Swipes once, and waits only until the page has settled.
+  Future<void> turn(WidgetTester tester, Offset by) async {
+    await tester.flingFrom(Offset(180, by.dy < 0 ? 480 : 300), by, 1200);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  phoneTest('the arrow teaches swiping, then turns quiet', (tester) async {
+    final app = await open(tester);
+    final feed = app.state.feed(allTopics);
+    // It comes back for as long as nobody has swiped.
+    expect(onUp, findsOne);
+    expect(tester.hasRunningAnimations, isFalse);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pumpAndSettle();
+
+    await turn(tester, up);
+    expect(onScreen(tester), feed[1]);
+    expect(onBoth, findsOne);
+    await shot(tester, '22_arrow_up_or_down');
+    // The words last only a moment, and the arrow stays.
+    await tester.pumpAndSettle();
+    expect(onBoth, findsNothing);
+    expect(arrow, findsOne);
+    // By now it is known that this works, but the first verse says it again.
+    await turn(tester, down);
+    expect(onUp, findsOne);
+    await turn(tester, up);
+    expect(onBoth, findsNothing);
+    await turn(tester, down);
+    expect(onUp, findsNothing);
+    expect(arrow, findsOne);
+  });
+
+  phoneTest('a tap on the arrow turns the page', (tester) async {
+    final app = await open(tester);
+    final feed = app.state.feed(allTopics);
+    await tester.tap(onUp);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(onScreen(tester), feed[1]);
+    // One arrow for each way.
+    await tester.tapAt(tester.getCenter(onBoth) + const Offset(80, 0));
+    await tester.pumpAndSettle();
+    expect(onScreen(tester), feed[0]);
+    await tester.tap(arrow);
+    await tester.pumpAndSettle();
+    await tester.tap(arrow);
+    await tester.pumpAndSettle();
+    expect(onScreen(tester), feed[2]);
+  });
+
+  phoneTest('the words return for someone who rests', (tester) async {
+    await open(tester, saved: learned, settles: false);
+    await tester.pump(const Duration(seconds: 1));
+    expect(onUp, findsNothing);
+    expect(arrow, findsOne);
+    for (var i = 0; i < 7; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(onUp, findsOne);
+    // Once in each opening is enough.
+    await turn(tester, up);
+    expect(onBoth, findsNothing);
+    await turn(tester, down);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(onUp, findsNothing);
+  });
+
+  phoneTest('the arrow points only where a page follows', (tester) async {
+    final app = await open(tester);
+    await goToTab(tester, 'Hope');
+    expect(find.text('Swipe up for more').hitTestable(), findsOne);
+    await turn(tester, up);
+    expect(find.byType(OfferPage).hitTestable(), findsOne);
+    expect(onBoth, findsNothing);
+    expect(tester.widget<SwipeArrow>(arrow).onNext, isNull);
+    await tester.tap(arrow);
+    await tester.pumpAndSettle();
+    expect(onScreen(tester), app.state.feed('hope').last);
+  });
+
+  double pageTop(WidgetTester tester) =>
+      tester.getTopLeft(find.byType(VersePage).first).dy;
+
+  phoneTest('the first page lifts once, until it is touched', (tester) async {
+    await open(tester, settles: false);
+    await tester.pump(const Duration(milliseconds: 100));
+    final top = pageTop(tester);
+    Future<double> highest() async {
+      var highest = top;
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        highest = pageTop(tester) < highest ? pageTop(tester) : highest;
+      }
+      return top - highest;
+    }
+
+    expect(await highest(), closeTo(56, 3));
+    expect(pageTop(tester), top);
+
+    // Not on the next opening.
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(SwipeLessons.nudgedKey), isTrue);
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, saved: {SwipeLessons.nudgedKey: true}, settles: false);
+    expect(await highest(), 0);
+
+    // A touch before it keeps the page where it is, and one during it lets
+    // the page settle.
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, settles: false);
+    await tester.tapAt(const Offset(200, 300));
+    expect(await highest(), 0);
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, settles: false);
+    await tester.pump(const Duration(milliseconds: 100));
+    for (var i = 0; i < 18; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(pageTop(tester), lessThan(top - 10));
+    await tester.tapAt(const Offset(200, 300));
+    await tester.pumpAndSettle();
+    expect(pageTop(tester), top);
+  });
+
+  phoneTest('the arrow rests in the background and under screens', (
+    tester,
+  ) async {
+    await open(tester);
+    void lifecycle(List<AppLifecycleState> all) =>
+        all.forEach(tester.binding.handleAppLifecycleStateChanged);
+    lifecycle([AppLifecycleState.inactive, AppLifecycleState.hidden]);
+    await tester.pump(const Duration(seconds: 20));
+    lifecycle([AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.hasRunningAnimations, isTrue);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tap to read more').hitTestable());
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 20));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.hasRunningAnimations, isFalse);
+  });
+
+  phoneTest('with reduced motion the arrow keeps still', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = calm;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await open(tester, settles: false);
+    await tester.pump(const Duration(milliseconds: 100));
+    final top = pageTop(tester);
+    await tester.pumpAndSettle();
+    expect(onUp, findsOne);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.hasRunningAnimations, isFalse);
+      expect(pageTop(tester), top);
+    }
+    await turn(tester, up);
+    expect(onBoth, findsOne);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(onBoth, findsNothing);
+  });
+
   phoneTest('quick swipes turn one page each', (tester) async {
     final app = await open(tester, saved: bought);
     final feed = app.state.feed(allTopics);
@@ -189,7 +370,7 @@ void main() {
   });
 
   phoneTest('saving and a new Bible keep the place', (tester) async {
-    final app = await open(tester);
+    final app = await open(tester, saved: learned);
     final feed = app.state.feed(allTopics);
     await swipe(tester, up);
     await tester.tap(find.byTooltip('Save verse').hitTestable());
@@ -538,6 +719,14 @@ void main() {
         addTearDown(tester.platformDispatcher.clearAllTestValues);
         final app = await open(tester, size: Size(width, height));
         await shot(tester, '20_verse_$name');
+        // The arrow covers nothing, and nothing covers it.
+        final sign = tester.getRect(arrow);
+        final bar = find.text('Tap to read more').hitTestable();
+        expect(sign.bottom, lessThan(tester.getRect(bar).top));
+        expect(onUp, findsOne);
+        final said = tester.getRect(onUp);
+        expect(said.left, greaterThan(20));
+        expect(sign.top, lessThanOrEqualTo(said.top));
         await goToTab(tester, 'Menu');
         await shot(tester, '21_menu_$name');
         await tester.drag(find.byType(MenuPage), const Offset(0, -2500));

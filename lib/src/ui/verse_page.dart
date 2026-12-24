@@ -13,6 +13,7 @@ import 'edge_swipe.dart';
 import 'fit_text.dart';
 import 'modules.dart';
 import 'study_note.dart';
+import 'swipe_arrow.dart';
 
 const _seam = 34.0, _touch = 44.0;
 
@@ -23,7 +24,8 @@ class VersePage extends StatelessWidget {
     super.key,
     required this.verse,
     this.topic = allTopics,
-    this.showHint = false,
+    this.arrow,
+    this.prefersTall = false,
     this.onNext,
     this.onPrevious,
   });
@@ -33,8 +35,10 @@ class VersePage extends StatelessWidget {
   /// The tab that shows this page. The colors take turns within it.
   final String topic;
 
-  /// Whether to say that there is more to swipe to.
-  final bool showHint;
+  /// Makes the sign that there is more to swipe to, between the text and the
+  /// bar. It is tall if [prefersTall] and the text leaves the room.
+  final Widget Function(bool isTall)? arrow;
+  final bool prefersTall;
 
   /// Turn the page. Offered as actions to people who use VoiceOver.
   final VoidCallback? onNext, onPrevious;
@@ -70,7 +74,8 @@ class VersePage extends StatelessWidget {
                     child: _Meaning(
                       verse: verse,
                       source: shown.source.name,
-                      showHint: showHint,
+                      arrow: arrow,
+                      prefersTall: prefersTall,
                     ),
                   ),
                   _ReadMore(verse: verse, theme: theme),
@@ -283,14 +288,16 @@ class _Meaning extends StatelessWidget {
   const _Meaning({
     required this.verse,
     required this.source,
-    required this.showHint,
+    required this.arrow,
+    required this.prefersTall,
   });
   final Verse verse;
   final String source;
-  final bool showHint;
+  final Widget Function(bool isTall)? arrow;
+  final bool prefersTall;
 
   static const _study = 'Study note';
-  static const _top = 8.0, _side = 22.0, _hintHeight = 32.0;
+  static const _top = 8.0, _side = 22.0;
 
   @override
   Widget build(BuildContext context) {
@@ -345,13 +352,18 @@ class _Meaning extends StatelessWidget {
         final others =
             _measure(verse.reference, title, width).height +
             math.max(credits, link == 0 ? 0 : _touch) +
-            (_top + 5 + 9 + 10);
+            (_top + 5 + 9 + (arrow == null ? 10 : 4));
+        final room = box.maxHeight - others;
         double? fit(double room) => room <= 0
             ? null
             : fittingSize(verse.note, note, Size(width, room), body.scale(13));
-        final room = box.maxHeight - others;
-        final withHint = showHint ? fit(room - _hintHeight) : null;
-        final size = withHint ?? fit(room);
+        final tall = prefersTall
+            ? fit(room - SwipeArrow.tallHeight(context))
+            : null;
+        final isTall = tall != null && tall >= body.scale(13.5);
+        final size = isTall
+            ? tall
+            : fit(arrow == null ? room : room - SwipeArrow.lowHeight);
         final words = Padding(
           padding: const EdgeInsets.fromLTRB(_side, _top, _side, 0),
           child: Column(
@@ -376,43 +388,29 @@ class _Meaning extends StatelessWidget {
           ),
         );
         // Text that does not fit scrolls. A swipe past its end turns the page.
-        if (size == null) {
-          return EdgeSwipe(
-            child: _FadingEnd(
-              color: colors.surface,
-              child: SingleChildScrollView(
-                primary: false,
-                padding: const EdgeInsets.only(bottom: 24),
-                child: words,
-              ),
-            ),
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: ClipRect(
+        final text = size == null
+            ? EdgeSwipe(
+                child: _FadingEnd(
+                  color: colors.surface,
+                  child: SingleChildScrollView(
+                    primary: false,
+                    padding: const EdgeInsets.only(bottom: 24),
+                    child: words,
+                  ),
+                ),
+              )
+            : ClipRect(
                 child: OverflowBox(
                   alignment: Alignment.topCenter,
                   maxHeight: double.infinity,
                   child: words,
                 ),
-              ),
-            ),
-            if (withHint != null)
-              SizedBox(
-                height: _hintHeight,
-                child: Text(
-                  'Swipe up for the next verse',
-                  textAlign: TextAlign.center,
-                  textScaler: TextScaler.noScaling,
-                  style: small.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
+              );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: text),
+            ?arrow?.call(isTall),
           ],
         );
       },
