@@ -466,6 +466,31 @@ void main() {
     });
   });
 
+  test('half an answer from Apple does not wipe out a whole one', () async {
+    final app = await makeApp();
+    final ends = now.add(const Duration(days: 10));
+    await app.shop.change(Subscription(endsAt: ends, willRenew: false));
+    await app.shop.change(Subscription(endsAt: ends, isPartial: true));
+    expect(app.access.willRenew, isFalse);
+
+    // The next period does count, even if that is all Apple said.
+    final later = ends.add(const Duration(days: 30));
+    await app.shop.change(Subscription(endsAt: later, isPartial: true));
+    expect(app.access.endsAt, later);
+  });
+
+  test('a running subscription replaces a refunded one', () async {
+    final app = await makeApp();
+    await app.shop.change(
+      Subscription(endsAt: now.add(const Duration(days: 20)), isOver: true),
+    );
+    expect(app.access.isOpen, isFalse);
+    await app.shop.change(
+      Subscription(endsAt: now.add(const Duration(days: 10))),
+    );
+    expect(app.access.isOpen, isTrue);
+  });
+
   test('periods read as people say them', () {
     expect(const Period(1, 'day').length, '1 day');
     expect(const Period(2, 'week').length, '14 days');
@@ -489,7 +514,7 @@ void main() {
     testWidgets('says everything before anyone pays', (tester) async {
       final app = await show(tester, feedWith(const OfferPage()));
       expect(find.text('You’ve read your 10 free verses'), findsOne);
-      expect(find.text('Daily Bible 4u Premium'), findsOne);
+      expect(find.text('Premium Monthly'), findsOne);
       expect(find.textContaining('All 300 verses'), findsOne);
       // App Store rule 3.1.2.
       const terms =
@@ -549,7 +574,7 @@ void main() {
 
     testWidgets('has a page of its own with a way back', (tester) async {
       await show(tester, const UnlockScreen());
-      expect(find.text('Daily Bible 4u Premium'), findsOne);
+      expect(find.text('Premium Monthly'), findsOne);
       await shot(tester, '03_unlock');
       await tester.tap(find.text('Restore purchases'));
       await tester.pumpAndSettle();

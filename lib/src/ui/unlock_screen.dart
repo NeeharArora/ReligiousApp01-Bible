@@ -14,7 +14,7 @@ import 'modules.dart';
 import 'settings_screen.dart';
 
 /// The name of the subscription, as in App Store Connect.
-const premiumName = 'Daily Bible 4u Premium';
+const premiumName = 'Premium Monthly';
 
 /// Apple's standard terms, which this app uses.
 const termsUrl =

@@ -164,7 +164,24 @@ class Access extends ChangeNotifier {
   Future<void> _keep(Subscription found) async {
     final before = _known;
     // An old copy must not close what was just bought or renewed.
-    if (before != null && found.endsAt.isBefore(before.endsAt)) return;
+    // But a running one replaces one that is over, as with another account.
+    final replacesEnded =
+        before != null &&
+        before.isOver &&
+        !found.isOver &&
+        _clock().isBefore(found.endsAt);
+    if (before != null &&
+        found.endsAt.isBefore(before.endsAt) &&
+        !replacesEnded) {
+      return;
+    }
+    // Half an answer about the same period must not wipe out a whole one.
+    if (before != null &&
+        found.isPartial &&
+        !found.isOver &&
+        found.endsAt == before.endsAt) {
+      return;
+    }
     if (before != null && _isSame(before, found)) return;
     _known = found;
     await _save(found);

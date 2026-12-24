@@ -81,6 +81,7 @@ class Subscription {
     this.isOver = false,
     this.graceEndsAt,
     this.since,
+    this.isPartial = false,
   });
 
   /// When the paid or free period ends, or renews.
@@ -102,6 +103,9 @@ class Subscription {
 
   /// When the person subscribed for the first time.
   final DateTime? since;
+
+  /// Whether Apple gave only the purchase, and not whether it still renews.
+  final bool isPartial;
 }
 
 enum BuyOutcome {
@@ -262,6 +266,7 @@ class AppStoreShop extends Shop {
           (data['isActive'] == false && _isApplesWord(ends, date('signed'))),
       graceEndsAt: date('graceEnds'),
       since: date('since'),
+      isPartial: !data.containsKey('isActive'),
     );
   }
 
