@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../data/books.dart';
 import '../data/content.dart';
-import 'edge_swipe.dart';
 import 'menu_screen.dart';
 import 'modules.dart';
 import 'unlock_screen.dart';
@@ -257,11 +256,8 @@ class _TopicFeedState extends State<_TopicFeed> {
       onPageChanged: (page) => widget.places[widget.topic] = page,
       itemBuilder: (context, page) {
         if (!isOpen && page == verses.length) {
-          return PrimaryScrollController.none(
-            child: EdgeSwipe(
-              child: OfferPage(topic: isAll ? null : widget.topic),
-            ),
-          );
+          // It hands swipes past its own edges on to these pages itself.
+          return OfferPage(topic: isAll ? null : widget.topic);
         }
         return VersePage(
           verse: verses[page % verses.length],
