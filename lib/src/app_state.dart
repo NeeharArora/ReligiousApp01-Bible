@@ -39,8 +39,6 @@ class AppState extends ChangeNotifier {
   int _bibleRequest = 0;
   final _downloads = <String, double>{};
 
-  String get topic => _prefs.getString('topic') ?? allTopics;
-
   /// The id of a palette or of a single color.
   String get color {
     final id = _prefs.getString('theme');
@@ -83,24 +81,25 @@ class AppState extends ChangeNotifier {
   /// The day the app was first opened. After a new installation, the day the
   /// trial started is still known and counts instead.
   int get _firstDay {
-    final today = dayNumber(_clock());
     final trial = access.trialStartedAt;
-    return min(
-      _prefs.getInt('first_day') ?? today,
-      trial == null ? today : dayNumber(trial),
-    );
+    return trial == null ? _firstOpened : min(_firstOpened, dayNumber(trial));
   }
 
-  /// Keeps the first day and the number of free verses.
-  Future<void> _countFreeVerses() async {
+  int get _firstOpened {
     final today = dayNumber(_clock());
     final first = _prefs.getInt('first_day');
     // Traveling moves the date back by one day at most. If the first day lies
     // further ahead, the clock was wrong then, and counting starts today.
-    if (first == null || first > today + 1) {
-      await _prefs.setInt('first_day', today);
-    }
+    return first == null || first > today + 1 ? today : first;
+  }
+
+  /// Keeps the first day and the number of free verses.
+  Future<void> _countFreeVerses() async {
+    final first = _firstOpened;
     final opened = _opened;
+    if (first != _prefs.getInt('first_day')) {
+      await _prefs.setInt('first_day', first);
+    }
     if (opened != _prefs.getInt('free_count')) {
       await _prefs.setInt('free_count', opened);
     }
@@ -232,7 +231,6 @@ class AppState extends ChangeNotifier {
     await _publish();
   }
 
-  Future<void> setTopic(String value) => _set('topic', value);
   Future<void> setColor(String id) => _set('theme', id);
 
   Future<void> setBible(BibleInfo info) async {
@@ -302,7 +300,8 @@ class AppState extends ChangeNotifier {
     bible: bible.id,
     bibleLabel: bible.abbreviation,
     theme: color,
-    topic: topic,
+    // The app shows its verse of the day from all topics.
+    topic: allTopics,
     dailyOnly: access.level == AccessLevel.notStarted,
     openUntil: access.level == AccessLevel.unlocked ? null : access.trialEndsAt,
     firstDay: _firstDay,

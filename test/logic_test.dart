@@ -226,6 +226,14 @@ void main() {
       await compare(app, 320);
     });
 
+    test('forgets a topic chosen in an earlier version', () async {
+      final app = await makeApp(
+        saved: {'topic': 'peace', 'trial_started_at': startedToday},
+      );
+      // The app has no such choice any more: today's verse is from all topics.
+      expect(app.widgets.published.last.topic, allTopics);
+    });
+
     test('shows the first free verse before the app was opened', () {
       final carried = jsonDecode(
         File('ios/VerseWidget/verses.json').readAsStringSync(),
@@ -272,6 +280,7 @@ void main() {
         r'verses.first { $0.free == rank }',
         'if date < shared.openUntil {',
         'position = verse.free',
+        r'position = verses.firstIndex { $0.id == verse.id } ?? 0',
       ]) {
         expect(swift, contains(line));
       }
@@ -297,6 +306,22 @@ void main() {
   });
 
   group('trial and payment', () {
+    test('counts the days between 7 and 1', () async {
+      final app = await makeApp();
+      await app.shop.buy(ShopProduct.trial);
+      final start = now;
+      // The iPhone's clock may be a little behind Apple's.
+      now = start.subtract(const Duration(minutes: 5));
+      expect(app.state.access.trialDaysLeft, 7);
+      now = start.add(
+        const Duration(days: 6, hours: 23, minutes: 59, seconds: 30),
+      );
+      expect(app.state.access.level, AccessLevel.trial);
+      expect(app.state.access.trialDaysLeft, 1);
+      now = start.add(const Duration(days: 7));
+      expect(app.state.access.trialDaysLeft, 0);
+    });
+
     test('the trial opens all for 7 days, then the free verses stay', () async {
       final app = await makeApp();
       expect(app.state.access.level, AccessLevel.notStarted);

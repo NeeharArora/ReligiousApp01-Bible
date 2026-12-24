@@ -209,9 +209,10 @@ enum VersePicker {
       let topic = intent.topic == .app ? shared.topic : intent.topic.rawValue
       let matching = topic == "all" ? [] : verses.filter { $0.topic == topic }
       let pool = matching.isEmpty ? verses : matching
-      position = turnIndex(
-        turn(date, intent: intent, shared: shared, calendar: calendar), pool.count)
-      verse = pool[position]
+      verse = pool[
+        turnIndex(turn(date, intent: intent, shared: shared, calendar: calendar), pool.count)]
+      // The color it has under "For you", which a tap on the widget opens.
+      position = verses.firstIndex { $0.id == verse.id } ?? 0
     } else {
       verse = freeVerse(
         on: localDay(date, calendar: calendar), shared: shared, verses: verses)

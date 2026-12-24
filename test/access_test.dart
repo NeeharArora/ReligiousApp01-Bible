@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -29,6 +30,16 @@ class PreparedShop extends SimulatedShop {
   @override
   Future<Offer> offer() async =>
       answers[asked < answers.length ? asked++ : answers.length - 1];
+}
+
+class SlowShop extends SimulatedShop {
+  final answer = Completer<void>();
+
+  @override
+  Future<void> check() async {}
+
+  @override
+  Future<void> restore() => answer.future;
 }
 
 const ready = Offer(price: r'$9.99', hasTrial: true);
@@ -252,6 +263,15 @@ void main() {
       expect(app.state.freeCount, 11);
     });
 
+    test('count the same in the widget after flying west', () async {
+      // Opened first on December 26 in Tokyo, then on the 25th in New York.
+      final app = await makeApp(saved: {'first_day': dayNumber(now) + 1});
+      final sent = app.widgets.published.last;
+      later(1);
+      expect(app.state.freeCount, 10);
+      expect(freeAtStart + dayNumber(now) - sent.firstDay, 10);
+    });
+
     test('stay free during and after the trial, and after a refund', () async {
       final app = await makeApp();
       later(3);
@@ -450,6 +470,19 @@ void main() {
       expect(find.text(r'Buy once for $9.99'), findsOne);
       await shot(tester, '05_trial_over');
     });
+  });
+
+  testWidgets('a restore that ends after its page has gone is quiet', (
+    tester,
+  ) async {
+    final store = SlowShop();
+    await show(tester, const UnlockScreen(), store: store);
+    await tester.tap(find.text('Restore purchase'));
+    // The whole app begins again as soon as everything opens.
+    await tester.pumpWidget(const SizedBox());
+    store.answer.complete();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   group('a missing price', () {

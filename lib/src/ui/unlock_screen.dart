@@ -90,13 +90,16 @@ class _OfferState extends State<_Offer> {
     String Function()? done,
   }) async {
     final messenger = ScaffoldMessenger.of(context);
-    void say(String message) => messenger
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    void say(String message) {
+      // Gone when the trial or the purchase has just opened everything.
+      if (!messenger.mounted) return;
+      messenger
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+
     // Also reports what arrives after Apple's own window has closed.
-    AppScope.of(context).access.shop.onProblem = (message) {
-      if (messenger.mounted) say(message);
-    };
+    AppScope.of(context).access.shop.onProblem = say;
     setState(() => _busy = true);
     try {
       await action();

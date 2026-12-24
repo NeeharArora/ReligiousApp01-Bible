@@ -67,12 +67,13 @@ class Access extends ChangeNotifier {
   Duration? get trialTimeLeft =>
       level == AccessLevel.trial ? trialEndsAt!.difference(_clock()) : null;
 
-  /// Whole or part days left, so the last day still reads "1 day".
+  /// Whole or part days left, so the last day still reads "1 day". Never more
+  /// than the trial has, also when the iPhone's clock is behind Apple's.
   int get trialDaysLeft {
     final end = trialEndsAt;
-    if (end == null) return 0;
+    if (end == null || !_clock().isBefore(end)) return 0;
     final left = end.difference(_clock());
-    return left.isNegative ? 0 : (left.inMinutes / (24 * 60)).ceil();
+    return (left.inMinutes / (24 * 60)).ceil().clamp(1, trialLength.inDays);
   }
 
   /// Called when the app opens. After a new installation it brings back a
