@@ -1,8 +1,9 @@
 """Fill in the App Store page from docs/app-store-texts.md. Never sends anything to review.
 
-Usage: fill_store_page.py KEY.p8 look|texts|pictures [FOLDER]
+Usage: fill_store_page.py KEY.p8 look|texts|pictures|answers [FOLDER]
   look      shows what Apple has and changes nothing
   texts     version number, build, texts, links, categories, price, countries, reviewer notes
+  answers   the age rating and third-party content, as the owner approved them
   pictures  the App Store pictures in FOLDER/framed and FOLDER/7-premium.png for the subscription
 Environment: ASC_KEY_ID, ASC_ISSUER_ID, BUNDLE_ID, VERSION and BUILD.
 The log is public, so the contact person for App Review is never printed.
@@ -183,6 +184,23 @@ def fill_texts():
         } for t in places])
 
 
+def fill_answers():
+    """The answers that the owner approved on December 26, 2026."""
+    app, _, info, _ = find()
+    change('apps', app['id'], {'contentRightsDeclaration': 'USES_THIRD_PARTY_CONTENT'})
+    age = get(f"/v1/appInfos/{info['id']}/ageRatingDeclaration")
+    no = ('advertising', 'gambling', 'lootBox', 'messagingAndChat', 'parentalControls', 'ageAssurance', 'sharedLocation',
+          'datingAndRelationships', 'socialMedia', 'unrestrictedWebAccess', 'userGeneratedContent', 'healthOrWellnessTopics')
+    none = ('contests', 'gamblingSimulated', 'medicalOrTreatmentInformation', 'profanityOrCrudeHumor', 'sexualContentOrNudity',
+            'sexualContentGraphicAndNudity', 'violenceCartoonOrFantasy', 'violenceRealisticProlongedGraphicOrSadistic')
+    # Both complete Bibles are in the app, and their text mentions these.
+    some = ('violenceRealistic', 'matureOrSuggestiveThemes', 'horrorOrFearThemes',
+            'alcoholTobaccoOrDrugUseOrReferences', 'gunsOrOtherWeapons')
+    change('ageRatingDeclarations', age['id'], {
+        **{k: False for k in no}, **{k: 'NONE' for k in none}, **{k: 'INFREQUENT' for k in some},
+    })
+
+
 def upload(kind, file, relationships):
     """Reserve a place for the picture, send its parts and tell Apple that it is complete."""
     data = file.read_bytes()
@@ -217,5 +235,5 @@ def fill_pictures():
 
 
 if __name__ == '__main__':
-    {'look': lambda: None, 'texts': fill_texts, 'pictures': fill_pictures}[sys.argv[2]]()
+    {'look': lambda: None, 'texts': fill_texts, 'pictures': fill_pictures, 'answers': fill_answers}[sys.argv[2]]()
     look()
