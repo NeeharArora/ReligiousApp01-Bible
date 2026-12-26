@@ -151,13 +151,6 @@ def fill_texts():
         'secondaryCategory': link('appCategories', 'LIFESTYLE'),
     })
 
-    # Only what the app plainly does not have. What the Bible text itself contains is for the owner to answer.
-    age = get(f"/v1/appInfos/{info['id']}/ageRatingDeclaration")
-    no = ('advertising', 'gambling', 'lootBox', 'messagingAndChat', 'parentalControls', 'ageAssurance',
-          'sharedLocation', 'datingAndRelationships', 'socialMedia', 'unrestrictedWebAccess', 'userGeneratedContent')
-    none = ('contests', 'gamblingSimulated', 'medicalOrTreatmentInformation')
-    change('ageRatingDeclarations', age['id'], {**{k: False for k in no}, **{k: 'NONE' for k in none}})
-
     notes = {'notes': say['Notes for the reviewer'], 'demoAccountRequired': False}
     review = get(f"/v1/appStoreVersions/{version['id']}/appStoreReviewDetail", allow=(404,))
     if review:
