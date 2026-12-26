@@ -1,4 +1,4 @@
-# App Store texts for version 1.3.0
+# App Store texts for version 1.4.0
 
 Copy these into App Store Connect. The limits count characters.
 
@@ -36,13 +36,13 @@ FREE
 • A new free verse every day after that
 • The Bible chapters around your free verses
 • Saving, sharing, and the choice of Bible and colors
-• Home Screen and Lock Screen widgets with your newest free verse
+• Home Screen and Lock Screen widgets that go through your free verses, every minute, every hour or in a time you choose
 Your free verses stay free.
 
 PREMIUM
 • All 300 verses with explanations
 • Both complete Bibles, to read without internet
-• Your own topic in the widget, and a new verse every hour, twice a day or once a day
+• All 300 verses in the widgets, or a topic you choose
 • Wallpapers to save to your photos
 
 ABOUT THE SUBSCRIPTION
@@ -64,6 +64,7 @@ No ads, no account and no tracking. Your choices and saved verses stay on your i
 ## What's New
 
 • The verse is now on your Lock Screen too, in three sizes.
+• Widgets now go through different verses. Choose how often in the menu: from every minute to once a day.
 • An animated arrow shows how to move through the verses: swipe up for the next one, down to go back.
 • Premium is now a monthly subscription. New subscribers get 7 days free.
 • Your free verses stay free: ten from the first day, and a new one every day.
@@ -96,7 +97,7 @@ Tap Menu, then the Premium tile. Or swipe up past the tenth verse on the "For yo
 SUBSCRIPTION
 There is one auto-renewing subscription: premium_monthly, "Premium Monthly", 1 month, $9.99 in the United States. New subscribers get a 7-day introductory offer, free. After that it renews at the full price until cancelled. The purchase page shows the name, length, price, free days, renewal, how to cancel, Restore, Terms of Use and the privacy policy.
 
-Premium opens all 300 verses, both complete Bibles, the widget options for topic and pace, and saving wallpapers. When it ends, the app returns to the free verses.
+Premium opens all 300 verses, both complete Bibles, all verses and the choice of a topic in the widgets, and saving wallpapers. When it ends, the app returns to the free verses.
 
 RESTORE AND MANAGE
 Restore is on the purchase page. Apple may ask for the password of the Apple Account. A subscriber can open Apple's page to manage or cancel the subscription from the same page. It is also in the iPhone Settings, under the person's name, Subscriptions.
@@ -108,7 +109,7 @@ WIDGET
 2. Touch and hold an empty part of the Home Screen.
 3. Tap Edit, then Add Widget. On iOS 17, tap the + button instead.
 4. Search for Daily Bible 4u and add the widget.
-5. To change it, touch and hold the widget and tap Edit Widget.
+5. To change it, touch and hold the widget and tap Edit Widget. How often the verse changes is set in the app: Menu, Widget verse changes.
 6. For the Lock Screen: touch and hold it, tap Customize, choose the Lock Screen, tap Add Widgets and choose Daily Bible 4u.
 The widget sells nothing and does not mention the subscription.
 

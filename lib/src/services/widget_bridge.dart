@@ -8,13 +8,14 @@ import 'package:home_widget/home_widget.dart';
 /// `VerseWidget.swift`.
 const appGroup = 'group.com.dailybible4u.app';
 
-/// What the Home Screen widget needs to know from the app.
+/// What the Home Screen and Lock Screen widgets need to know from the app.
 class WidgetSnapshot {
   const WidgetSnapshot({
     required this.bible,
     required this.bibleLabel,
     required this.theme,
     required this.topic,
+    required this.interval,
     required this.dailyOnly,
     required this.openUntil,
     required this.firstDay,
@@ -27,10 +28,13 @@ class WidgetSnapshot {
   final String theme;
   final String topic;
 
-  /// Without Premium, the widget shows only the newest free verse.
+  /// How many minutes each verse stays.
+  final int interval;
+
+  /// Without Premium, the widget shows only free verses.
   final bool dailyOnly;
 
-  /// When the newest free verse returns, unless the app says otherwise before.
+  /// From when only free verses are shown, unless the app says otherwise before.
   /// Null means never.
   final DateTime? openUntil;
 
@@ -78,6 +82,7 @@ class HomeScreenWidgetBridge implements WidgetBridge {
       HomeWidget.saveWidgetData('bible_label', state.bibleLabel),
       HomeWidget.saveWidgetData('theme', state.theme),
       HomeWidget.saveWidgetData('topic', state.topic),
+      HomeWidget.saveWidgetData('interval', state.interval),
       HomeWidget.saveWidgetData(
         'open_until',
         state.dailyOnly

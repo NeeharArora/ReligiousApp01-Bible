@@ -386,7 +386,7 @@ class _Included extends StatelessWidget {
         for (final item in [
           'All $count verses with explanations',
           'Two complete Bibles, every chapter',
-          'Your own topics and pace in the widget',
+          'All verses, or one topic, in the widgets',
           'Wallpapers to save to your photos',
         ])
           Padding(

@@ -64,7 +64,7 @@ if metadata.exists():
     data = json.loads(metadata.read_text())
     intent = data["actions"].get("VerseWidgetIntent", {})
     names = [x["name"] for x in intent.get("parameters", [])]
-    check(sorted(names) == ["bible", "color", "pace", "topic"], f"choices {names}")
+    check(sorted(names) == ["bible", "color", "interval", "topic"], f"choices {names}")
 check((part / "verses.json").exists(), "verses")
 
 if signed:

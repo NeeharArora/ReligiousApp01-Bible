@@ -7,6 +7,7 @@ import 'help_screen.dart';
 import 'modules.dart';
 import 'unlock_screen.dart';
 import 'widget_guide_screen.dart';
+import 'widget_interval_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -27,6 +28,7 @@ class SettingsScreen extends StatelessWidget {
           detail: 'Step by step, with pictures',
           onTap: () => openScreen(context, const WidgetGuideScreen()),
         ),
+        const WidgetIntervalTile(),
         const PremiumTile(),
         if (HelpScreen.isReady)
           LinkTile(

@@ -116,7 +116,7 @@ jobs:
     # Each Mac has the simulators of its own time. 18 and 27 try the app that 26 built, as the
     # App Store version is built. 27-new builds it with Xcode 27 instead.
     runs-on: ${{ inputs.widget_only == '18' && 'macos-15' || startsWith(inputs.widget_only, '27') && 'xcode-27' || 'macos-26' }}
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - name: Start the simulator

@@ -14,6 +14,11 @@ import 'ui/card_theme.dart';
 
 const allTopics = 'all';
 
+/// How many minutes a verse stays in the widgets, until the person chooses.
+/// `VerseWidget.swift` has the same numbers.
+const usualInterval = 60;
+const wholeDay = 1440;
+
 /// The person's choices, plus the content they lead to.
 class AppState extends ChangeNotifier {
   AppState({
@@ -233,6 +238,16 @@ class AppState extends ChangeNotifier {
 
   Future<void> setColor(String id) => _set('theme', id);
 
+  /// How many minutes each verse stays in the widgets.
+  int get widgetInterval =>
+      (_prefs.getInt('widget_interval') ?? usualInterval).clamp(1, wholeDay);
+
+  Future<void> setWidgetInterval(int minutes) async {
+    await _prefs.setInt('widget_interval', minutes);
+    notifyListeners();
+    await _publish();
+  }
+
   Future<void> setBible(BibleInfo info) async {
     // Loading takes a moment. If another Bible is chosen meanwhile, that later
     // choice counts, and the text and its name always change together.
@@ -302,6 +317,7 @@ class AppState extends ChangeNotifier {
     theme: color,
     // The app shows its verse of the day from all topics.
     topic: allTopics,
+    interval: widgetInterval,
     dailyOnly: !access.isOpen,
     openUntil: access.widgetOpenUntil,
     firstDay: _firstDay,

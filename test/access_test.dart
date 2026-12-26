@@ -14,6 +14,7 @@ import 'package:verse_app/src/ui/settings_screen.dart';
 import 'package:verse_app/src/ui/unlock_screen.dart';
 import 'package:verse_app/src/ui/wallpaper_screen.dart';
 import 'package:verse_app/src/ui/widget_guide_screen.dart';
+import 'package:verse_app/src/ui/widget_interval_screen.dart';
 
 import 'support.dart';
 
@@ -955,6 +956,7 @@ void main() {
       'wallpapers': const WallpaperScreen(),
       'settings': const SettingsScreen(),
       'guide': const WidgetGuideScreen(),
+      'interval': const WidgetIntervalScreen(),
       'privacy': const PrivacyScreen(),
     };
     for (final MapEntry(key: name, value: screen) in screens.entries) {

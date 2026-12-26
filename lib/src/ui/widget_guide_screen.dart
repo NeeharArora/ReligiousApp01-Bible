@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import 'card_theme.dart';
 import 'modules.dart';
+import 'widget_interval_screen.dart';
 
 /// iPhone does not let an app add its own widget, so this shows the person how.
 class WidgetGuideScreen extends StatelessWidget {
@@ -48,7 +49,8 @@ class WidgetGuideScreen extends StatelessWidget {
     ('Touch and hold the widget', 'A short menu opens.'),
     (
       'Tap Edit Widget',
-      'Choose the Bible, topic, color and how often the verse changes.',
+      'Choose the Bible, topic and color, or a time of its own for a new '
+          'verse.',
     ),
     ('Tap outside the widget', 'Your choices are saved.'),
   ];
@@ -60,8 +62,8 @@ class WidgetGuideScreen extends StatelessWidget {
     final theme = state.theme;
     final about = state.access.isOpen
         ? 'You can add more than one widget and give each its own topic.'
-        : 'The widget shows your newest free verse, a new one each day. '
-              'Choosing a topic, or more verses a day, is in Premium.';
+        : 'The widget goes through your free verses. Choosing a topic, and all '
+              '300 verses, is in Premium.';
     Widget steps(String title, List<(String, String)> steps, int first) => Tile(
       title: title,
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
@@ -82,6 +84,7 @@ class WidgetGuideScreen extends StatelessWidget {
           'A Bible verse on your Home Screen, in the colors you choose, '
           'and on your Lock Screen.',
       children: [
+        const WidgetIntervalTile(),
         steps('Add it to your Home Screen', _add, 0),
         steps(
           'Add it to your Lock Screen',

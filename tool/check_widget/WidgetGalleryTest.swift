@@ -75,6 +75,12 @@ final class WidgetGalleryTest: XCTestCase {
     }
     guard let widget = large else { return try fail("The widget is not on the Home Screen") }
 
+    // Chosen after the widget was added, so this also shows that it follows.
+    try chooseEveryMinute()
+    XCUIDevice.shared.press(.home)
+    sleep(3)
+    try watchVerses("home")
+
     widget.press(forDuration: 1.5)
     let change = home.buttons["Edit Widget"].firstMatch
     try need(change, "The widget has no choices")
@@ -99,7 +105,8 @@ final class WidgetGalleryTest: XCTestCase {
   /// Runs last, because it ends in the Lock Screen's editor.
   func test2WidgetCanBeAddedToTheLockScreen() throws {
     continueAfterFailure = false
-    app.terminate()
+    try chooseEveryMinute()
+    XCUIDevice.shared.press(.home)
     let lock = NSSelectorFromString("pressLockButton")
     XCUIDevice.shared.perform(lock)
     sleep(3)
@@ -194,9 +201,69 @@ final class WidgetGalleryTest: XCTestCase {
     XCUIDevice.shared.perform(lock)
     sleep(4)
     picture("lock-screen")
-    let verse = home.descendants(matching: .any)
-      .matching(NSPredicate(format: "label CONTAINS 'John 14:27'")).firstMatch
-    if !verse.waitForExistence(timeout: 20) { try see("The verse is not on the Lock Screen") }
+    try watchVerses("lock") {
+      // The screen may have gone dark. Two presses always end with a lit one.
+      XCUIDevice.shared.perform(lock)
+      sleep(1)
+      if self.reference() == nil {
+        XCUIDevice.shared.perform(lock)
+        sleep(1)
+      }
+    }
+  }
+
+  /// Goes through the menu of the app, as a person does.
+  private func chooseEveryMinute() throws {
+    app.activate()
+    guard app.wait(for: .runningForeground, timeout: 30) else { return try fail("The app did not open") }
+    sleep(8)
+    for name in ["Menu", "Widget verse changes", "Every minute"] {
+      let part = app.descendants(matching: .any)
+        .matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+      if !part.waitForExistence(timeout: 20) {
+        print(app.debugDescription.prefix(6000))
+        return try fail("The app has no \(name)")
+      }
+      part.tap()
+      sleep(3)
+    }
+    picture("every-minute")
+  }
+
+  /// The place of the verse that a widget shows, such as "John 14:27".
+  private func reference() -> String? {
+    let place = "(?s).*[A-Z][a-z]+ [0-9]+:[0-9]+.*"
+    let found = home.descendants(matching: .any)
+      .matching(NSPredicate(format: "label MATCHES %@", place)).allElementsBoundByIndex
+    for element in found {
+      if let range = element.label.range(
+        of: "([1-3] )?[A-Z][a-z]+ [0-9]+:[0-9]+", options: .regularExpression)
+      { return String(element.label[range]) }
+    }
+    return nil
+  }
+
+  /// Reads the widget for five minutes. The verse must change nearly each minute.
+  private func watchVerses(_ name: String, wake: () -> Void = {}) throws {
+    var seen: [String] = []
+    let end = Date(timeIntervalSinceNow: 5 * 60)
+    let clock = DateFormatter()
+    clock.dateFormat = "HH:mm:ss"
+    while Date() < end {
+      var now = reference()
+      if now == nil {
+        wake()
+        now = reference()
+      }
+      if let now, now != seen.last {
+        seen.append(now)
+        print("STEP \(name) widget \(clock.string(from: Date())) \(now)")
+        picture("\(name)-verse")
+      }
+      sleep(5)
+    }
+    // Five minutes hold four or five changes. One may come late.
+    if Set(seen).count < 4 { try fail("The \(name) widget showed only \(seen)") }
   }
 
   private func need(_ element: XCUIElement, _ problem: String, _ seconds: Double = 10) throws {

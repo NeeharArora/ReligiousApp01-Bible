@@ -34,7 +34,7 @@ xcrun simctl launch "$device" com.dailybible4u.app || exit 1
 sleep 10
 
 mkdir -p "$folder/pictures"
-TEST_RUNNER_PICTURES=$folder/pictures perl -e 'alarm shift; exec @ARGV' 800 \
+TEST_RUNNER_PICTURES=$folder/pictures perl -e 'alarm shift; exec @ARGV' 1800 \
   xcodebuild test -project "$root/tool/check_widget/WidgetCheck.xcodeproj" -scheme WidgetCheck \
   -destination "id=$device" -derivedDataPath "$folder/check" \
   ${ONLY:+"-only-testing:WidgetCheck/WidgetGalleryTest/$ONLY"} > "$folder/check.log" 2>&1
@@ -47,7 +47,7 @@ for f in "$folder"/pictures/*.png; do
   echo
 done
 if [ $result != 0 ] || [ -n "${WIDGET_LOG:-}" ]; then
-  xcrun simctl spawn "$device" log show --last 14m --info --style compact \
+  xcrun simctl spawn "$device" log show --last 25m --info --style compact \
     --predicate '(process == "chronod" AND category IN {"descriptor","extensions-verbose","session"} AND eventMessage CONTAINS "dailybible4u") OR (process == "chronod" AND messageType IN {16,17} AND eventMessage CONTAINS "dailybible4u") OR (process == "VerseWidgetExtension" AND messageType IN {16,17})' \
     | cut -c1-330 | head -100
   for f in $(ls -t ~/Library/Logs/DiagnosticReports/VerseWidget* 2> /dev/null | head -2); do head -c 6000 "$f"; done

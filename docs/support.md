@@ -8,17 +8,21 @@ Touch and hold an empty part of your Home Screen. Tap Edit, then Add Widget, and
 
 For the Lock Screen, unlock your iPhone but stay on the Lock Screen. Touch and hold it, tap Customize and, if asked, choose the Lock Screen. Tap Add Widgets, below the clock or near the bottom, choose Daily Bible 4u and tap the size you want. Then close the list and tap Done.
 
+## How often does the widget change?
+
+Every hour, until you choose something else. In the app, open Menu and tap Widget verse changes. You can choose 1, 5, 15 or 30 minutes, 1 hour, once a day or your own time. iPhone decides the exact moment, so a verse can change a little late.
+
 ## How do I set a wallpaper?
 
 In the app, open Wallpapers, choose one and save it to your photos. Saving is part of Premium. Then open Photos, tap Share and choose Use as Wallpaper. Apple does not let apps change the wallpaper themselves.
 
 ## What is free?
 
-Ten verses with their explanations are open from the first day, one for each topic. A new free verse opens every day after that. They stay free, and so do the Bible chapters around them, saving, sharing, and choosing the Bible and the colors. The widget shows your newest free verse.
+Ten verses with their explanations are open from the first day, one for each topic. A new free verse opens every day after that. They stay free, and so do the Bible chapters around them, saving, sharing, and choosing the Bible and the colors. The widgets go through your free verses.
 
 ## What is in Premium?
 
-All 300 verses with explanations, both complete Bibles, the widget options for topic and how often the verse changes, and saving wallpapers.
+All 300 verses with explanations, both complete Bibles, all verses and the choice of a topic in the widgets, and saving wallpapers.
 
 ## What does Premium cost?
 

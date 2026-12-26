@@ -201,6 +201,7 @@ void main() {
   group('the widget by itself', () {
     // VerseWidget.swift can't run here, so `_WidgetRule` repeats its lines.
     Future<void> compare(TestApp app, int days) async {
+      await app.state.setWidgetInterval(wholeDay);
       // From here on the widget knows only this. The app isn't opened again.
       final sent = app.widgets.published.last;
       final carried = jsonDecode(
@@ -235,11 +236,20 @@ void main() {
       expect(app.widgets.published.last.topic, allTopics);
     });
 
-    test('shows the first free verse before the app was opened', () {
+    test('shows the first free verses before the app was opened', () {
       final carried = jsonDecode(
         File('ios/VerseWidget/verses.json').readAsStringSync(),
       ) as List;
-      expect(_WidgetRule(null, carried).entry(now).id, 'JHN-14-27');
+      expect(
+        {
+          for (var h = 0; h < 10; h++)
+            _WidgetRule(
+              null,
+              carried,
+            ).entry(now.add(Duration(hours: h))).position,
+        },
+        {for (var i = 0; i < freeAtStart; i++) i},
+      );
     });
 
     test('follows a cancelled trial and its end', () async {
@@ -282,6 +292,54 @@ void main() {
       await compare(app, 10);
     });
 
+    for (final minutes in [1, 5, 15, 30, 60, 95]) {
+      for (final premium in [false, true]) {
+        test('changes every $minutes minutes, '
+            '${premium ? 'all' : 'free'} verses', () async {
+          final app = await makeApp(
+            saved: premium ? subscribedUntil(DateTime(2027, 6)) : const {},
+          );
+          await app.state.setWidgetInterval(minutes);
+          final sent = app.widgets.published.last;
+          expect(sent.interval, minutes);
+          final carried = jsonDecode(
+            File('ios/VerseWidget/verses.json').readAsStringSync(),
+          ) as List;
+          final rule = _WidgetRule(sent, carried);
+          final count = premium ? 300 : app.state.freeCount;
+          final free = {for (final v in app.state.feed(allTopics)) v.id};
+          // From a moment at which a new verse begins, within one day.
+          final epoch = DateTime.utc(1970);
+          final noon = DateTime.utc(now.year, now.month, now.day, 0);
+          final past = noon.difference(epoch).inMinutes % minutes;
+          final start = DateTime(
+            now.year,
+            now.month,
+            now.day,
+          ).add(Duration(minutes: (minutes - past) % minutes));
+          final shown = <String>[];
+          for (var turn = 0; turn * minutes < 1200 && turn < count; turn++) {
+            final from = start.add(Duration(minutes: turn * minutes));
+            final to = from.add(Duration(minutes: minutes, seconds: -1));
+            expect(rule.entry(from).id, rule.entry(to).id);
+            shown.add(rule.entry(from).id);
+          }
+          expect(shown.length, greaterThan(5));
+          expect(shown.toSet(), hasLength(shown.length), reason: 'repeats');
+          if (!premium) expect(free, containsAll(shown));
+        });
+      }
+    }
+
+    test('keeps the chosen time, and starts with an hour', () async {
+      final app = await makeApp();
+      expect(app.widgets.published.last.interval, usualInterval);
+      await app.state.setWidgetInterval(135);
+      expect(app.widgets.published.last.interval, 135);
+      final again = await makeApp(saved: {'widget_interval': 135});
+      expect(again.state.widgetInterval, 135);
+    });
+
     test('has the rules that the comparison repeats', () {
       final swift = File('ios/VerseWidget/VerseWidget.swift')
           .readAsStringSync();
@@ -295,8 +353,14 @@ void main() {
         'store?.object(forKey: "free_count") as? Int ?? VersePicker.freeAtStart',
         'let days = max(0, day - (shared.firstDay ?? day))',
         'let opened = max(shared.freeCount, freeAtStart + days)',
-        'if opened > verses.count { return verses[turnIndex(day, verses.count)] }',
-        'let rank = opened == freeAtStart ? 0 : opened - 1',
+        'if opened > verses.count { return verses[turnIndex(turn, verses.count)] }',
+        'let rank = !daily ? turn % opened : opened == freeAtStart ? 0 : opened - 1',
+        'static let usualInterval = $usualInterval',
+        'static let wholeDay = $wholeDay',
+        'localMinute(date, calendar: calendar) / minutes',
+        'verse = pool[turnIndex(turns, pool.count)]',
+        'turns, daily: minutes == wholeDay',
+        'store?.object(forKey: "interval") as? Int ?? VersePicker.usualInterval',
         r'verses.first { $0.free == rank }',
         'if date < shared.openUntil {',
         'position = verse.free',
@@ -647,23 +711,29 @@ class _WidgetRule {
         ? DateTime(0)
         : shared!.openUntil ?? DateTime(9999);
     final day = dayNumber(date);
+    final minutes = shared?.interval ?? usualInterval;
+    final turns = (day * wholeDay + date.hour * 60 + date.minute) ~/ minutes;
     if (date.isBefore(until)) {
-      final position = turnIndex(day, verses.length);
+      final position = turnIndex(turns, verses.length);
       return (id: verses[position]['id'] as String, position: position);
     }
-    final verse = freeVerse(day);
+    final verse = freeVerse(turns, day, daily: minutes == wholeDay);
     return (id: verse['id'] as String, position: verse['free'] as int);
   }
 
   int turnIndex(int turn, int length) => (turn * 37) % length;
 
-  Map<String, dynamic> freeVerse(int day) {
+  Map<String, dynamic> freeVerse(int turn, int day, {required bool daily}) {
     final days = max(0, day - (shared?.firstDay ?? day));
     final opened = max(shared?.freeCount ?? freeAtStart, freeAtStart + days);
     if (opened > verses.length) {
-      return verses[turnIndex(day, verses.length)] as Map<String, dynamic>;
+      return verses[turnIndex(turn, verses.length)] as Map<String, dynamic>;
     }
-    final rank = opened == freeAtStart ? 0 : opened - 1;
+    final rank = !daily
+        ? turn % opened
+        : opened == freeAtStart
+        ? 0
+        : opened - 1;
     return verses.firstWhere((v) => v['free'] == rank) as Map<String, dynamic>;
   }
 }

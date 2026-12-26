@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPicker;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,6 +23,7 @@ import 'package:verse_app/src/ui/verse_page.dart';
 import 'package:verse_app/src/ui/verse_screen.dart';
 import 'package:verse_app/src/ui/wallpaper_screen.dart';
 import 'package:verse_app/src/ui/widget_guide_screen.dart';
+import 'package:verse_app/src/ui/widget_interval_screen.dart';
 
 import 'support.dart';
 
@@ -569,6 +571,45 @@ void main() {
     await shot(tester, '05_study_note');
   });
 
+  phoneTest('the menu sets how often the widgets change', (tester) async {
+    final app = await open(tester);
+    await goToTab(tester, 'Menu');
+    expect(find.text('Every hour'), findsOne);
+    await tester.tap(find.text('Widget verse changes'));
+    await tester.pumpAndSettle();
+    await shot(tester, '24_widget_interval');
+    for (final (label, minutes) in [
+      ('Every minute', 1),
+      ('Every 5 minutes', 5),
+      ('Every 15 minutes', 15),
+      ('Every 30 minutes', 30),
+      ('Once a day', wholeDay),
+      ('Every hour', 60),
+    ]) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(app.widgets.published.last.interval, minutes);
+    }
+    await tester.tap(find.text('Your own time'));
+    await tester.pumpAndSettle();
+    // Two hours and one minute more than the hour that was chosen.
+    final wheels = find.byType(CupertinoPicker);
+    await tester.drag(wheels.first, const Offset(0, -64), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    await tester.drag(wheels.last, const Offset(0, -32), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    await shot(tester, '25_widget_own_time');
+    await tester.tap(find.text('Use this time'));
+    await tester.pumpAndSettle();
+    final own = app.state.widgetInterval;
+    expect(own, greaterThan(60));
+    expect(app.widgets.published.last.interval, own);
+    expect(find.text(intervalName(own)), findsOne);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text(intervalName(own)), findsOne);
+  });
+
   phoneTest('the menu leads everywhere', (tester) async {
     final app = await open(tester, saved: {'reading': 'GEN-5'});
     await goToTab(tester, 'Menu');
@@ -623,7 +664,16 @@ void main() {
     await shot(tester, '08_verse_screen');
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('See all 4'));
+    await tester.scrollUntilVisible(
+      find.text('See all 4'),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(MenuPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('See all 4'));
     await tester.pumpAndSettle();

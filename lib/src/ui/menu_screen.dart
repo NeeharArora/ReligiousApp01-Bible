@@ -14,6 +14,7 @@ import 'settings_screen.dart';
 import 'unlock_screen.dart';
 import 'wallpaper_screen.dart';
 import 'widget_guide_screen.dart';
+import 'widget_interval_screen.dart';
 
 /// The first tab: everything that is not a verse to swipe through.
 class MenuPage extends StatelessWidget {
@@ -94,6 +95,10 @@ class MenuPage extends StatelessWidget {
               () => open(const SettingsScreen()),
             ),
           ],
+        ),
+        const Padding(
+          padding: EdgeInsets.only(top: 10),
+          child: WidgetIntervalTile(),
         ),
         const Padding(
           padding: EdgeInsets.only(top: 10),
