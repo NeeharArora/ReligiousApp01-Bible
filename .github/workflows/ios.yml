@@ -23,6 +23,10 @@ on:
         description: In that check, only try the Lock Screen
         type: boolean
         default: false
+      pictures_only:
+        description: With the simulator, only take the App Store pictures, without the long widget check
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -61,15 +65,19 @@ jobs:
       - run: flutter pub get
       - run: xcodebuild -version
       - name: Build the app and widget, unsigned
+        if: ${{ !inputs.pictures_only }}
         run: flutter build ios --release --no-codesign $DEFINES
       - name: Check that the widget is inside the app
+        if: ${{ !inputs.pictures_only }}
         run: test -x build/ios/iphoneos/Runner.app/PlugIns/VerseWidgetExtension.appex/VerseWidgetExtension
       - name: Package for installing
+        if: ${{ !inputs.pictures_only }}
         run: |
           mkdir -p out/Payload
           cp -R build/ios/iphoneos/Runner.app out/Payload/
           (cd out && zip -qry VerseCards-unsigned.ipa Payload)
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.pictures_only }}
         with:
           name: VerseCards-unsigned
           path: out/VerseCards-unsigned.ipa
@@ -88,7 +96,7 @@ jobs:
           # Fails if the app closed by itself after opening.
           xcrun simctl spawn "$device" launchctl list | grep com.dailybible4u.app
       - name: Find, add and tap the widget
-        if: inputs.simulator
+        if: inputs.simulator && !inputs.pictures_only
         run: tool/check_widget/run.sh "$DEVICE" out/widget
       # Also when the widget check fails, so that a run is not wasted.
       - name: Take the App Store pictures
