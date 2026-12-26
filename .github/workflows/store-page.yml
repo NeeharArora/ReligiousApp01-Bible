@@ -1,0 +1,28 @@
+name: Fill in the App Store page
+
+# Fills in the App Store page. Runs from its own branch only, and never sends anything to review.
+on:
+  push:
+    branches: [claude/project-thread-szeffn]
+    paths: [tool/fill_store_page.py, .github/workflows/store-page.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          BUNDLE_ID: com.dailybible4u.app
+        run: |
+          python3 tool/check_apple_key.py "$RUNNER_TEMP/key.p8"
+          python3 tool/fill_store_page.py "$RUNNER_TEMP/key.p8" look
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/key.p8"
