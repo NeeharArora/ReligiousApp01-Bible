@@ -48,7 +48,7 @@ for f in "$folder"/pictures/*.png; do
 done
 if [ $result != 0 ] || [ -n "${WIDGET_LOG:-}" ]; then
   xcrun simctl spawn "$device" log show --last 25m --info --style compact \
-    --predicate '(process == "chronod" AND category IN {"descriptor","extensions-verbose","session"} AND eventMessage CONTAINS "dailybible4u") OR (process == "chronod" AND messageType IN {16,17} AND eventMessage CONTAINS "dailybible4u") OR (process == "VerseWidgetExtension" AND messageType IN {16,17})' \
+    --predicate '(process == "chronod" AND category IN {"descriptor","extensions-verbose","session","timeline.store"} AND eventMessage CONTAINS "dailybible4u") OR (process == "chronod" AND messageType IN {16,17} AND eventMessage CONTAINS "dailybible4u") OR (process == "VerseWidgetExtension" AND messageType IN {16,17})' \
     | cut -c1-330 | head -100
   for f in $(ls -t ~/Library/Logs/DiagnosticReports/VerseWidget* 2> /dev/null | head -2); do head -c 6000 "$f"; done
 fi

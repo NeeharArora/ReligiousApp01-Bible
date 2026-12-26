@@ -276,9 +276,9 @@ enum VersePicker {
     localMinute(date, calendar: calendar) / minutes
   }
 
-  /// Enough for four hours of a new verse every minute. A widget has little
-  /// memory, and all of these are drawn at once.
-  static let mostEntries = 240
+  /// Enough for two hours of a new verse every minute. All of these are drawn
+  /// at once, and iPhone stops a widget that takes longer than 30 seconds.
+  static let mostEntries = 120
 
   /// When the widget should next change: each turn, and when Premium ends.
   static func dates(
