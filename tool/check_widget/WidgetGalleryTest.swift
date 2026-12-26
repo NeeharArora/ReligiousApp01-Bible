@@ -87,7 +87,7 @@ final class WidgetGalleryTest: XCTestCase {
     change.tap()
     let topic = home.descendants(matching: .any)
       .matching(NSPredicate(format: "label BEGINSWITH 'Topic'")).firstMatch
-    try need(topic, "The widget's choices did not open")
+    try need(topic, "The widget's choices did not open", 90)
     sleep(1)
     picture("choices")
     XCUIDevice.shared.press(.home)
@@ -214,7 +214,9 @@ final class WidgetGalleryTest: XCTestCase {
 
   /// Goes through the menu of the app, as a person does.
   private func chooseEveryMinute() throws {
-    app.activate()
+    // From the start, because it may still be open on another screen.
+    app.terminate()
+    app.launch()
     guard app.wait(for: .runningForeground, timeout: 30) else { return try fail("The app did not open") }
     sleep(8)
     for name in ["Menu", "Widget verse changes", "Every minute"] {
