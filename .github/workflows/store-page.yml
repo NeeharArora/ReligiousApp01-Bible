@@ -21,8 +21,10 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           BUNDLE_ID: com.dailybible4u.app
+          VERSION: 1.4.0
+          BUILD: '8'
         run: |
           python3 tool/check_apple_key.py "$RUNNER_TEMP/key.p8"
-          python3 tool/fill_store_page.py "$RUNNER_TEMP/key.p8" look
+          python3 tool/fill_store_page.py "$RUNNER_TEMP/key.p8" texts
       - if: always()
         run: rm -f "$RUNNER_TEMP/key.p8"

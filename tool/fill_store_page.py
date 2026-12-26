@@ -127,5 +127,102 @@ def look():
     print('SUBSCRIPTION', s['productId'], s['state'], 'picture:', bool(shot))
 
 
+def fill_texts():
+    app, version, info, _ = find()
+    say = texts()
+
+    build = get(f"/v1/builds?filter[app]={app['id']}&filter[version]={os.environ['BUILD']}")[0]
+    if build['attributes']['processingState'] != 'VALID':
+        stop('Apple has not finished with this build.')
+    change('appStoreVersions', version['id'], {'versionString': os.environ['VERSION']}, {'build': link('builds', build['id'])})
+
+    page = get(f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations")[0]
+    # Apple shows no What's New for the first version and refuses the text.
+    change('appStoreVersionLocalizations', page['id'], {
+        'description': say['Description'],
+        'keywords': say['Keywords'],
+        'promotionalText': say['Promotional text'],
+        'supportUrl': SITE,
+    })
+    page = get(f"/v1/appInfos/{info['id']}/appInfoLocalizations")[0]
+    change('appInfoLocalizations', page['id'], {'subtitle': say['Subtitle'], 'privacyPolicyUrl': SITE + 'privacy.html'})
+    change('appInfos', info['id'], relationships={
+        'primaryCategory': link('appCategories', 'REFERENCE'),
+        'secondaryCategory': link('appCategories', 'LIFESTYLE'),
+    })
+
+    # Only what the app plainly does not have. What the Bible text itself contains is for the owner to answer.
+    age = get(f"/v1/appInfos/{info['id']}/ageRatingDeclaration")
+    no = ('advertising', 'gambling', 'lootBox', 'messagingAndChat', 'parentalControls', 'ageAssurance',
+          'sharedLocation', 'datingAndRelationships', 'socialMedia', 'unrestrictedWebAccess', 'userGeneratedContent')
+    none = ('contests', 'gamblingSimulated', 'medicalOrTreatmentInformation')
+    change('ageRatingDeclarations', age['id'], {**{k: False for k in no}, **{k: 'NONE' for k in none}})
+
+    notes = {'notes': say['Notes for the reviewer'], 'demoAccountRequired': False}
+    review = get(f"/v1/appStoreVersions/{version['id']}/appStoreReviewDetail", allow=(404,))
+    if review:
+        change('appStoreReviewDetails', review['id'], notes)
+    else:
+        create('appStoreReviewDetails', notes, {'appStoreVersion': link('appStoreVersions', version['id'])})
+
+    price = call('GET', f"/v1/apps/{app['id']}/appPriceSchedule?include=manualPrices", allow=(404,))
+    if not (price and price.get('included')):
+        points = get(f"/v1/apps/{app['id']}/appPricePoints?filter[territory]=USA&limit=200")
+        free = next(p for p in points if float(p['attributes']['customerPrice']) == 0)
+        create('appPriceSchedules', None, {
+            'app': link('apps', app['id']),
+            'baseTerritory': link('territories', 'USA'),
+            'manualPrices': {'data': [{'type': 'appPrices', 'id': '${free}'}]},
+        }, included=[{
+            'type': 'appPrices', 'id': '${free}', 'attributes': {'startDate': None},
+            'relationships': {'appPricePoint': link('appPricePoints', free['id'])},
+        }])
+
+    if not get(f"/v1/apps/{app['id']}/appAvailabilityV2", allow=(404,)):
+        places = [t['id'] for t in get('/v1/territories?limit=200')]
+        create('appAvailabilities', {'availableInNewTerritories': False}, {
+            'app': link('apps', app['id']),
+            'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': '${%s}' % t} for t in places]},
+        }, version='v2', included=[{
+            'type': 'territoryAvailabilities', 'id': '${%s}' % t,
+            'attributes': {'available': t != 'CHN'},
+            'relationships': {'territory': link('territories', t)},
+        } for t in places])
+
+
+def upload(kind, file, relationships):
+    """Reserve a place for the picture, send its parts and tell Apple that it is complete."""
+    data = file.read_bytes()
+    place = create(kind, {'fileName': file.name, 'fileSize': len(data)}, relationships)
+    for part in place['attributes']['uploadOperations']:
+        start = part['offset']
+        urllib.request.urlopen(urllib.request.Request(
+            part['url'], method=part['method'], data=data[start:start + part['length']],
+            headers={h['name']: h['value'] for h in part['requestHeaders']},
+        ), timeout=120).read()
+    change(kind, place['id'], {'uploaded': True, 'sourceFileChecksum': hashlib.md5(data).hexdigest()})
+
+
+def fill_pictures():
+    folder = Path(sys.argv[3])
+    _, version, _, subscription = find()
+    page = get(f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations")[0]
+    sets = get(f"/v1/appStoreVersionLocalizations/{page['id']}/appScreenshotSets")
+    kind = 'APP_IPHONE_67'  # Apple's name for the largest iPhone, 6.9 inches included.
+    place = next((s for s in sets if s['attributes']['screenshotDisplayType'] == kind), None) or create(
+        'appScreenshotSets', {'screenshotDisplayType': kind}, {'appStoreVersionLocalization': link('appStoreVersionLocalizations', page['id'])}
+    )
+    for old in get(f"/v1/appScreenshotSets/{place['id']}/appScreenshots"):
+        call('DELETE', f"/v1/appScreenshots/{old['id']}")
+    for file in sorted(folder.glob('framed/*.png')):
+        upload('appScreenshots', file, {'appScreenshotSet': link('appScreenshotSets', place['id'])})
+    old = get(f"/v1/subscriptions/{subscription['id']}/appStoreReviewScreenshot", allow=(404,))
+    if old:
+        call('DELETE', f"/v1/subscriptionAppStoreReviewScreenshots/{old['id']}")
+    upload('subscriptionAppStoreReviewScreenshots', folder / '7-premium.png', {'subscription': link('subscriptions', subscription['id'])})
+    time.sleep(60)  # Apple checks the pictures before it shows them as complete.
+
+
 if __name__ == '__main__':
-    {'look': look}[sys.argv[2]]()
+    {'look': lambda: None, 'texts': fill_texts, 'pictures': fill_pictures}[sys.argv[2]]()
+    look()
