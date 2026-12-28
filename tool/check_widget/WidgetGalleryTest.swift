@@ -58,13 +58,17 @@ final class WidgetGalleryTest: XCTestCase {
     let small = widgets().filter { $0.frame.width < home.frame.width * 0.6 }
     for (widget, topic) in zip(small, ["Hope", "Peace"]) {
       try openChoices(of: widget)
-      home.descendants(matching: .any)
-        .matching(NSPredicate(format: "label BEGINSWITH 'Topic'")).firstMatch.tap()
+      let row = home.descendants(matching: .any)
+        .matching(NSPredicate(format: "label BEGINSWITH 'Topic'")).firstMatch.frame
+      // Only the blue value at the right end opens the list, not the name.
+      home.coordinate(withNormalizedOffset: .zero)
+        .withOffset(CGVector(dx: home.frame.width * 0.78, dy: row.midY)).tap()
       sleep(3)
       picture("topics")
       let choice = home.descendants(matching: .any)
         .matching(NSPredicate(format: "label == %@", topic)).allElementsBoundByIndex.last { $0.isHittable }
-      choice?.tap()
+      guard let choice else { return try fail("The list of topics did not open") }
+      choice.tap()
       sleep(3)
       picture("topic-\(topic.lowercased())")
       XCUIDevice.shared.press(.home)

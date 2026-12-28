@@ -34,10 +34,12 @@ xcrun simctl launch "$device" com.dailybible4u.app || exit 1
 sleep 10
 
 mkdir -p "$folder/pictures"
+which=-skip-testing
+[ -n "${ONLY:-}" ] && which=-only-testing
 TEST_RUNNER_PICTURES=$folder/pictures perl -e 'alarm shift; exec @ARGV' 1800 \
   xcodebuild test -project "$root/tool/check_widget/WidgetCheck.xcodeproj" -scheme WidgetCheck \
   -destination "id=$device" -derivedDataPath "$folder/check" \
-  ${ONLY:+"-only-testing:WidgetCheck/WidgetGalleryTest/$ONLY"} > "$folder/check.log" 2>&1
+  "$which:WidgetCheck/WidgetGalleryTest/${ONLY:-test3StorePictures}" > "$folder/check.log" 2>&1
 result=$?
 grep -E "STEP|SEEN|error:|Test Case|\*\* TEST" "$folder/check.log" | head -500
 
