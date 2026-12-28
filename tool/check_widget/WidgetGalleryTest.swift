@@ -84,11 +84,16 @@ final class WidgetGalleryTest: XCTestCase {
   /// are the places to touch until the editing starts.
   private func openWidgetPage(touching heights: [Double] = [0.62, 0.5, 0.75]) throws {
     XCUIDevice.shared.press(.home)
-    sleep(1)
+    sleep(3)
 
-    // The page with the app has free room below it.
+    // The page with the app has free room below it. `isHittable` can end the
+    // test here while the pages still move, so the place of the icon counts.
     let icon = home.icons[appName].firstMatch
-    for _ in 0..<4 where !(icon.exists && icon.isHittable) { home.swipeLeft() }
+    for _ in 0..<4 {
+      if icon.exists, icon.frame.width > 0, home.frame.contains(icon.frame) { break }
+      home.swipeLeft()
+      sleep(1)
+    }
     picture("home")
     try need(icon, "The app is not on the Home Screen")
 
