@@ -12,6 +12,73 @@ final class WidgetGalleryTest: XCTestCase {
   func test1WidgetIsInTheListAndOpensTheApp() throws {
     continueAfterFailure = false
     app.terminate()
+    try openWidgetPage()
+    try addShownWidget()
+    picture("added")
+
+    guard let widget = widgets().first else { return try fail("The widget is not on the Home Screen") }
+
+    // Chosen after the widget was added, so this also shows that it follows.
+    try chooseEveryMinute()
+    XCUIDevice.shared.press(.home)
+    sleep(3)
+    try watchVerses("home")
+
+    try openChoices(of: widget)
+    picture("choices")
+    XCUIDevice.shared.press(.home)
+    sleep(2)
+
+    widget.tap()
+    guard app.wait(for: .runningForeground, timeout: 30) else {
+      return try fail("A tap on the widget did not open the app")
+    }
+    sleep(8)
+    picture("opened")
+  }
+
+  /// Not a check: sets up a Home Screen for the App Store pictures, with two
+  /// small widgets for one topic each below a wide one for all.
+  func test3StorePictures() throws {
+    continueAfterFailure = false
+    try chooseEveryMinute()
+    // Each new widget goes to the top and moves the others on.
+    for isWide in [false, false, true] {
+      try openWidgetPage(touching: [0.75, 0.68, 0.62])
+      if isWide {
+        let left = home.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.55))
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.55))
+          .press(forDuration: 0.05, thenDragTo: left)
+        sleep(4)
+        picture("wide-page")
+      }
+      try addShownWidget()
+      picture("added")
+    }
+    let small = widgets().filter { $0.frame.width < home.frame.width * 0.6 }
+    for (widget, topic) in zip(small, ["Hope", "Peace"]) {
+      try openChoices(of: widget)
+      home.descendants(matching: .any)
+        .matching(NSPredicate(format: "label BEGINSWITH 'Topic'")).firstMatch.tap()
+      sleep(3)
+      picture("topics")
+      let choice = home.descendants(matching: .any)
+        .matching(NSPredicate(format: "label == %@", topic)).allElementsBoundByIndex.last { $0.isHittable }
+      choice?.tap()
+      sleep(3)
+      picture("topic-\(topic.lowercased())")
+      XCUIDevice.shared.press(.home)
+      sleep(3)
+    }
+    for _ in 0..<6 {
+      picture("store-home")
+      sleep(60)
+    }
+  }
+
+  /// From the Home Screen to the app's page in the list of widgets. [heights]
+  /// are the places to touch until the editing starts.
+  private func openWidgetPage(touching heights: [Double] = [0.62, 0.5, 0.75]) throws {
     XCUIDevice.shared.press(.home)
     sleep(1)
 
@@ -23,7 +90,7 @@ final class WidgetGalleryTest: XCTestCase {
 
     // Touching free room starts the editing.
     let edit = home.buttons["Edit"].firstMatch
-    for height in [0.62, 0.5, 0.75] where !edit.exists {
+    for height in heights where !edit.exists {
       home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: height)).press(forDuration: 2)
       _ = edit.waitForExistence(timeout: 4)
     }
@@ -61,6 +128,9 @@ final class WidgetGalleryTest: XCTestCase {
     try need(about, "The widget's page did not open")
     sleep(3)  // Until the preview is drawn.
     picture("widget-page")
+  }
+
+  private func addShownWidget() throws {
     let buttons = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'"))
     guard let addThis = buttons.allElementsBoundByIndex.first(where: { $0.isHittable }) else { return try fail("The widget can't be added") }
     addThis.tap()
@@ -68,19 +138,16 @@ final class WidgetGalleryTest: XCTestCase {
     let done = home.buttons["Done"].firstMatch
     if done.waitForExistence(timeout: 5) { done.tap() } else { XCUIDevice.shared.press(.home) }
     sleep(5)
-    picture("added")
+  }
 
-    let large = home.icons.allElementsBoundByIndex.first {
+  /// The app's widgets on this page of the Home Screen.
+  private func widgets() -> [XCUIElement] {
+    home.icons.allElementsBoundByIndex.filter {
       $0.frame.width > 120 && $0.isHittable && $0.label.contains(appName)
     }
-    guard let widget = large else { return try fail("The widget is not on the Home Screen") }
+  }
 
-    // Chosen after the widget was added, so this also shows that it follows.
-    try chooseEveryMinute()
-    XCUIDevice.shared.press(.home)
-    sleep(3)
-    try watchVerses("home")
-
+  private func openChoices(of widget: XCUIElement) throws {
     widget.press(forDuration: 1.5)
     let change = home.buttons["Edit Widget"].firstMatch
     try need(change, "The widget has no choices")
@@ -89,16 +156,6 @@ final class WidgetGalleryTest: XCTestCase {
       .matching(NSPredicate(format: "label BEGINSWITH 'Topic'")).firstMatch
     try need(topic, "The widget's choices did not open", 90)
     sleep(1)
-    picture("choices")
-    XCUIDevice.shared.press(.home)
-    sleep(2)
-
-    widget.tap()
-    guard app.wait(for: .runningForeground, timeout: 30) else {
-      return try fail("A tap on the widget did not open the app")
-    }
-    sleep(8)
-    picture("opened")
   }
 
   /// Adds the widget near the clock, as a person does on the Lock Screen.
@@ -180,9 +237,11 @@ final class WidgetGalleryTest: XCTestCase {
     parts()
 
     // The wide one is to the right of the circle, below the text.
-    home.coordinate(withNormalizedOffset: .zero)
-      .withOffset(CGVector(dx: home.frame.width * 0.6, dy: below + 115)).tap()
-    sleep(10)
+    for part in [0.6, 0.28] {
+      home.coordinate(withNormalizedOffset: .zero)
+        .withOffset(CGVector(dx: home.frame.width * part, dy: below + 115)).tap()
+      sleep(10)
+    }
     picture("lock-added")
     if let close = find("close") { tap(close) }
     sleep(3)

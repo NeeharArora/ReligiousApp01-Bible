@@ -5,11 +5,9 @@ import '../app_state.dart';
 import '../data/bible.dart';
 import '../data/books.dart';
 import 'modules.dart';
-import 'unlock_screen.dart';
 import 'verse_screen.dart';
 
-/// Reads the chosen Bible, one chapter at a time. Until everything is open,
-/// only the chapters around the free verses can be read.
+/// Reads the chosen Bible, one chapter at a time.
 class BibleScreen extends StatefulWidget {
   const BibleScreen({
     super.key,
@@ -39,9 +37,7 @@ class _BibleScreenState extends State<BibleScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final state = AppScope.of(context);
-      if (!state.canReadChapter(_book, _chapter)) return;
-      state.setReadingPlace(_book, _chapter);
+      AppScope.of(context).setReadingPlace(_book, _chapter);
       final target = _target.currentContext;
       if (target != null) Scrollable.ensureVisible(target, alignment: .2);
     });
@@ -53,11 +49,7 @@ class _BibleScreenState extends State<BibleScreen> {
     super.dispose();
   }
 
-  /// Opens a chapter, or the offer while this one stays where it is.
   void _go(String book, int chapter) {
-    if (!AppScope.of(context).canReadChapter(book, chapter)) {
-      return _openOffer(context, book, chapter);
-    }
     setState(() {
       _book = book;
       _chapter = chapter;
@@ -94,9 +86,6 @@ class _BibleScreenState extends State<BibleScreen> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    if (!state.canReadChapter(_book, _chapter)) {
-      return _offerFor(_book, _chapter);
-    }
     final text = Theme.of(context).textTheme;
     final bible = state.openBible;
     final verses = bible.chapter(_book, _chapter);
@@ -182,12 +171,6 @@ class _BibleScreenState extends State<BibleScreen> {
   }
 }
 
-UnlockScreen _offerFor(String book, int chapter) =>
-    UnlockScreen(headline: '${chapterName(book, chapter)} is in Premium');
-
-void _openOffer(BuildContext context, String book, int chapter) =>
-    openScreen(context, _offerFor(book, chapter));
-
 class _Step extends StatelessWidget {
   const _Step({required this.place, required this.forward, required this.onGo});
   final ({String book, int chapter})? place;
@@ -198,15 +181,8 @@ class _Step extends StatelessWidget {
   Widget build(BuildContext context) {
     final place = this.place;
     if (place == null) return const SizedBox(height: 48);
-    final isOpen = AppScope.of(context)
-        .canReadChapter(place.book, place.chapter);
     return Flexible(
       child: TextButton.icon(
-        style: isOpen
-            ? null
-            : TextButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
         onPressed: () => onGo(place.book, place.chapter),
         iconAlignment: forward ? IconAlignment.end : IconAlignment.start,
         icon: Icon(
@@ -359,14 +335,7 @@ class _VerseLine extends StatelessWidget {
                   action(
                     Icons.notes_rounded,
                     'Read the explanation',
-                    () => openScreen(
-                      context,
-                      state.canOpen(card)
-                          ? VerseScreen(verse: card)
-                          : const UnlockScreen(
-                              headline: 'This explanation is in Premium',
-                            ),
-                    ),
+                    () => openScreen(context, VerseScreen(verse: card)),
                   ),
                 action(Icons.copy_rounded, 'Copy verse', () {
                   Clipboard.setData(
@@ -511,16 +480,11 @@ class _BookPickerState extends State<BookPicker> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final bible = state.openBible;
-    final isOpen = state.access.isOpen;
     final books = _old
         ? bookNames.entries.take(oldTestamentLength)
         : bookNames.entries.skip(oldTestamentLength);
     return AppPage(
       title: 'Books',
-      intro: isOpen
-          ? null
-          : 'The chapters around your free verses are marked. Premium '
-                'opens both complete Bibles.',
       children: [
         Pills(
           options: const {true: 'Old Testament', false: 'New Testament'},
@@ -537,7 +501,6 @@ class _BookPickerState extends State<BookPicker> {
                 ExpansionTile(
                   key: ValueKey(id),
                   title: Text(name),
-                  subtitle: isOpen ? null : _freeChapters(state, bible, id),
                   shape: const Border(),
                   initiallyExpanded: id == widget.current,
                   childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -547,12 +510,7 @@ class _BookPickerState extends State<BookPicker> {
                       runSpacing: 6,
                       children: [
                         for (var c = 1; c <= bible.chapterCount(id); c++)
-                          _ChapterButton(
-                            book: id,
-                            chapter: c,
-                            isOpen: state.canReadChapter(id, c),
-                            isMarked: !isOpen && state.canReadChapter(id, c),
-                          ),
+                          _ChapterButton(book: id, chapter: c),
                       ],
                     ),
                   ],
@@ -563,43 +521,18 @@ class _BookPickerState extends State<BookPicker> {
       ],
     );
   }
-
-  Widget? _freeChapters(AppState state, Bible bible, String book) {
-    var free = 0;
-    for (var c = 1; c <= bible.chapterCount(book); c++) {
-      if (state.canReadChapter(book, c)) free++;
-    }
-    return switch (free) {
-      0 => null,
-      1 => const Text('1 free chapter'),
-      _ => Text('$free free chapters'),
-    };
-  }
 }
 
 class _ChapterButton extends StatelessWidget {
-  const _ChapterButton({
-    required this.book,
-    required this.chapter,
-    required this.isOpen,
-    required this.isMarked,
-  });
+  const _ChapterButton({required this.book, required this.chapter});
   final String book;
   final int chapter;
-  final bool isOpen;
-
-  /// Whether this chapter is free while others are not.
-  final bool isMarked;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    void pick() => isOpen
-        ? Navigator.of(context).pop((book: book, chapter: chapter))
-        : _openOffer(context, book, chapter);
+    void pick() => Navigator.of(context).pop((book: book, chapter: chapter));
     return Semantics(
-      label: '${chapterName(book, chapter)}${isMarked ? ', free' : ''}',
-      hint: isOpen ? null : 'In Premium',
+      label: chapterName(book, chapter),
       excludeSemantics: true,
       button: true,
       onTap: pick,
@@ -607,12 +540,6 @@ class _ChapterButton extends StatelessWidget {
         style: TextButton.styleFrom(
           minimumSize: const Size(52, 48),
           padding: EdgeInsets.zero,
-          backgroundColor: isMarked ? colors.primary : null,
-          foregroundColor: isMarked
-              ? colors.onPrimary
-              : isOpen
-              ? colors.primary
-              : colors.onSurfaceVariant,
         ),
         onPressed: pick,
         child: Text('$chapter'),

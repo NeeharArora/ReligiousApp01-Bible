@@ -7,11 +7,11 @@ import '../app_state.dart';
 import '../data/content.dart';
 import 'bible_screen.dart';
 import 'card_theme.dart';
+import 'coffee_screen.dart';
 import 'colors_screen.dart';
 import 'modules.dart';
 import 'saved_screen.dart';
 import 'settings_screen.dart';
-import 'unlock_screen.dart';
 import 'wallpaper_screen.dart';
 import 'widget_guide_screen.dart';
 import 'widget_interval_screen.dart';
@@ -69,11 +69,10 @@ class MenuPage extends StatelessWidget {
               ? 2
               : 3,
           children: [
-            _Way(
-              Icons.auto_stories_outlined,
-              'Bible',
-              () => open(_bible(state)),
-            ),
+            _Way(Icons.auto_stories_outlined, 'Bible', () {
+              final (:book, :chapter) = state.readingPlace;
+              open(BibleScreen(book: book, chapter: chapter));
+            }),
             _Way(
               Icons.widgets_outlined,
               'Widget',
@@ -100,10 +99,7 @@ class MenuPage extends StatelessWidget {
           padding: EdgeInsets.only(top: 10),
           child: WidgetIntervalTile(),
         ),
-        const Padding(
-          padding: EdgeInsets.only(top: 10),
-          child: PremiumTile(key: ValueKey('trial')),
-        ),
+        const Padding(padding: EdgeInsets.only(top: 10), child: CoffeeTile()),
         heading('Saved verses'),
         if (saved.isEmpty)
           Padding(
@@ -175,17 +171,6 @@ class MenuPage extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  /// The chapter that was open last, or the one around the first free verse
-  /// when that chapter is not open.
-  static Widget _bible(AppState state) {
-    final (:book, :chapter) = state.readingPlace;
-    if (state.canReadChapter(book, chapter)) {
-      return BibleScreen(book: book, chapter: chapter);
-    }
-    final free = state.feed(allTopics).first;
-    return BibleScreen(book: free.book, chapter: free.chapter);
   }
 }
 

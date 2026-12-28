@@ -9,10 +9,6 @@ import 'package:verse_app/main.dart' as app;
 import 'package:verse_app/src/ui/feed_screen.dart';
 import 'package:verse_app/src/ui/swipe_arrow.dart';
 
-/// What the app keeps while a subscription runs. The same keys as in
-/// lib/src/services/access.dart.
-const premiumUntilKey = 'premium_until', premiumIsTrialKey = 'premium_trial';
-
 /// Walks through the app in the iPhone simulator. At each stop the app answers
 /// on port 8127 with the picture's name and waits until tool/take_pictures.sh
 /// has photographed the screen and asks for `/next`.
@@ -56,6 +52,7 @@ void main() {
         await switch (value) {
           final bool v => prefs.setBool(key, v),
           final int v => prefs.setInt(key, v),
+          final String v => prefs.setString(key, v),
           _ => prefs.setStringList(key, value as List<String>),
         };
       }
@@ -87,23 +84,15 @@ void main() {
       await tap(tab);
     }
 
-    final subscribed = {
-      premiumUntilKey: DateTime.now()
-          .add(const Duration(days: 30))
-          .millisecondsSinceEpoch,
-      premiumIsTrialKey: false,
-    };
-
-    // The free verses open in a fixed order: John 14:27, then Psalm 23:1.
-    await reopen({SwipeLessons.nudgedKey: true});
+    await reopen({SwipeLessons.nudgedKey: true, 'reading': 'PSA-23'});
     await picture('1-verse');
     await swipeUp();
     await picture('2-next-verse');
-    await tap(find.text('Tap to read more'));
+    await goToTab('Menu');
+    await tap(find.text('Bible'));
     await picture('3-bible');
 
     await reopen({
-      ...subscribed,
       // Someone who knows how to swipe sees only the small arrow.
       SwipeLessons.turnsKey: SwipeLessons.enough,
       'saved': ['PHP-4-13', 'JHN-3-16'],
@@ -117,15 +106,18 @@ void main() {
     await tap(find.text('Wallpapers'));
     await picture('6-wallpapers');
 
-    // For App Review: the purchase page before and while subscribed.
+    await reopen({'widget_interval': 30});
+    await goToTab('Menu');
+    await tap(find.text('Widget verse changes'));
+    await picture('7-interval');
+
+    // For App Review: the purchase page, before and after buying.
     await reopen({});
     await goToTab('Menu');
-    await tap(find.byKey(const ValueKey('trial')));
-    await picture('7-premium');
-    await reopen(subscribed);
-    await goToTab('Menu');
-    await tap(find.byKey(const ValueKey('trial')));
-    await picture('8-subscribed');
+    await tap(find.text('Buy me a coffee'));
+    await picture('8-coffee');
+    await tap(find.textContaining('Buy a coffee for'));
+    await picture('9-thanks');
     await server.close();
   });
 }

@@ -70,7 +70,7 @@ class SavedScreen extends StatelessWidget {
 /// none.
 void openPlace(BuildContext context, AppState state, VersePlace place) {
   final verse = state.cardAt(place);
-  if (verse != null && state.canOpen(verse)) {
+  if (verse != null) {
     return openScreen(context, VerseScreen(verse: verse));
   }
   final at = state.placeInBible(place);

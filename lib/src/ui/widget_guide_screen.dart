@@ -60,10 +60,8 @@ class WidgetGuideScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final state = AppScope.of(context);
     final theme = state.theme;
-    final about = state.access.isOpen
-        ? 'You can add more than one widget and give each its own topic.'
-        : 'The widget goes through your free verses. Choosing a topic, and all '
-              '300 verses, is in Premium.';
+    const about =
+        'You can add more than one widget and give each its own topic.';
     Widget steps(String title, List<(String, String)> steps, int first) => Tile(
       title: title,
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),

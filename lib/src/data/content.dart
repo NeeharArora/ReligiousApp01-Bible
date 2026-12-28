@@ -32,7 +32,6 @@ class Verse {
     required this.reference,
     required this.topic,
     required this.note,
-    required this.freeRank,
     this.study,
   });
 
@@ -46,7 +45,6 @@ class Verse {
       reference: json['ref'] as String,
       topic: json['topic'] as String,
       note: json['note'] as String,
-      freeRank: json['free'] as int,
       study: study == null
           ? null
           : StudyNote(study['title'] as String, study['text'] as String),
@@ -63,10 +61,6 @@ class Verse {
   /// Our own plain-English note, based on Matthew Henry's Concise Commentary.
   final String note;
 
-  /// The place in the order in which verses open for free: the first ten at
-  /// once, then one more every day. The widget's `verses.json` has the same.
-  final int freeRank;
-
   /// The Tyndale-based study note, shown unedited. Not every verse has one.
   final StudyNote? study;
 }
@@ -79,9 +73,6 @@ Future<List<Verse>> loadVerses(AssetBundle bundle) async {
 const studyNoteCredit =
     'Aquifer Open Study Notes © 2026 Mission Mutual, adapted from Tyndale '
     'Open Study Notes © 2023 Tyndale House Publishers. License: CC BY-SA 4.0.';
-
-/// How many verses are free from the start.
-const freeAtStart = 10;
 
 /// Position of the daily verse in a list of [length] verses.
 ///

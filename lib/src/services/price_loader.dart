@@ -6,7 +6,6 @@ import 'shop.dart';
 
 /// Gets the price from the store. If it doesn't arrive, it asks again by
 /// itself a few times, and whenever the app comes back to the front.
-/// All purchase screens share one, so Apple is asked only once.
 class PriceLoader extends ChangeNotifier {
   PriceLoader(this._shop);
 
@@ -34,8 +33,8 @@ class PriceLoader extends ChangeNotifier {
     if (_next == null && offer?.isComplete != true) await _start();
   }
 
-  /// Called when the app returns to the front or the subscription changes,
-  /// because the price and the free trial may be different now.
+  /// Called when the app returns to the front, because the price may be
+  /// different now.
   Future<void> refresh() async {
     if (offer != null) await _start();
   }

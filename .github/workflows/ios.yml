@@ -23,6 +23,10 @@ on:
         description: In that check, only try the Lock Screen
         type: boolean
         default: false
+      store_pictures:
+        description: With widget_only, photograph the widgets for the App Store on the largest iPhone
+        type: boolean
+        default: false
       pictures_only:
         description: With the simulator, only take the App Store pictures, without the long widget check
         type: boolean
@@ -134,7 +138,8 @@ jobs:
           if [ -d /Applications/Xcode_26.3.app ] && [ "$IOS" = 18 ]; then sudo xcode-select -s /Applications/Xcode_26.3.app; fi
           xcodebuild -version
           xcrun simctl list runtimes
-          device=$(tool/check_widget/newest_iphone.py "${IOS%-new}")
+          device=$(tool/check_widget/newest_iphone.py "${IOS%-new}" ${{ inputs.store_pictures && '"Pro Max"' || '' }})
+          xcrun simctl list devices | grep "$device"
           echo "DEVICE=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device"
       # First, because it is quick and shows mistakes in the check itself.
@@ -164,6 +169,7 @@ jobs:
       - name: Find, add and tap the widget
         run: tool/check_widget/run.sh "$DEVICE" out/widget
         env:
-          WIDGET_LOG: 1
+          WIDGET_LOG: ${{ !inputs.store_pictures && 1 || '' }}
           AS_BUILT: 1
-          ONLY: ${{ inputs.lock_only && 'test2WidgetCanBeAddedToTheLockScreen' || '' }}
+          ONLY: ${{ inputs.lock_only && 'test2WidgetCanBeAddedToTheLockScreen' || inputs.store_pictures && 'test3StorePictures' || '' }}
+          PICTURE_SIZE: ${{ inputs.store_pictures && 2868 || 1300 }}

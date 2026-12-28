@@ -8,11 +8,14 @@ from PIL import Image, ImageDraw, ImageFont
 SIZE = (1320, 2868)
 PICTURES = [
     ('1-verse', 'A Bible verse and\nwhat it means', '#4A2C7A', '#FFFFFF'),
-    ('2-next-verse', 'Swipe up for\nthe next one', '#F3E3B3', '#3A2A06'),
-    ('3-bible', 'Read the whole\nchapter', '#1F4E8C', '#FFFFFF'),
-    ('4-topics', 'Ten topics to\nchoose from', '#8E1F2F', '#FFFFFF'),
-    ('5-menu', 'Keep the verses\nyou love', '#2F5D3A', '#FFFFFF'),
-    ('6-wallpapers', 'Wallpapers for\nyour iPhone', '#F6F1E7', '#3A2A06'),
+    ('2-home-widgets', 'Verses on your\nHome Screen', '#F4D680', '#2B1D04'),
+    ('3-lock-widgets', 'Verses on your\nLock Screen', '#17356E', '#FFFFFF'),
+    ('4-interval', 'A new verse as\noften as you like', '#F6DADA', '#3A1418'),
+    ('5-bible', 'Read the whole\nBible', '#235C43', '#FFFFFF'),
+    ('6-next-verse', 'Swipe up for\nthe next one', '#ECE0CB', '#2E2212'),
+    ('7-topics', 'Ten topics to\nchoose from', '#8E1F2F', '#FFFFFF'),
+    ('8-menu', 'Keep the verses\nyou love', '#D3E6F7', '#10263D'),
+    ('9-wallpapers', 'Wallpapers for\nyour iPhone', '#262833', '#FFFFFF'),
 ]
 source, out, font_file = sys.argv[1:]
 os.makedirs(out, exist_ok=True)

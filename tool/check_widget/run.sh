@@ -11,7 +11,7 @@ rm -rf "$app" && cp -R "$root/build/ios/iphonesimulator/Runner.app" "$app"
 
 # Flutter can't build the App Store form for a simulator, but the widget can be:
 # optimized and stripped, because that is where widgets get lost.
-# ONLY names one test. With AS_BUILT the one inside the app is kept.
+# ONLY names one test, and PICTURE_SIZE is the height of the printed pictures. With AS_BUILT the one inside the app is kept.
 if [ -z "${AS_BUILT:-}" ]; then
   xcodebuild -quiet -project "$root/ios/Runner.xcodeproj" -target VerseWidgetExtension -configuration Release \
     -sdk iphonesimulator -arch arm64 SYMROOT="$folder/build" DEPLOYMENT_POSTPROCESSING=YES || exit 1
@@ -42,7 +42,7 @@ result=$?
 grep -E "STEP|SEEN|error:|Test Case|\*\* TEST" "$folder/check.log" | head -500
 
 for f in "$folder"/pictures/*.png; do
-  sips -Z 1300 -s format jpeg -s formatOptions 60 "$f" --out "$folder/p.jpg" > /dev/null
+  sips -Z ${PICTURE_SIZE:-1300} -s format jpeg -s formatOptions 60 "$f" --out "$folder/p.jpg" > /dev/null
   base64 -i "$folder/p.jpg" | tr -d '\n' | fold -w 60000 | sed "s/^/DATA widget-$(basename "$f" .png) /"
   echo
 done

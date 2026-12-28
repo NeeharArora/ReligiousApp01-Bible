@@ -8,8 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'src/app.dart';
 import 'src/app_state.dart';
 import 'src/data/content.dart';
-import 'src/services/access.dart';
 import 'src/services/bible_store.dart';
+import 'src/services/coffee.dart';
 import 'src/services/shop.dart';
 import 'src/services/widget_bridge.dart';
 
@@ -22,9 +22,8 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   final prefs = await SharedPreferences.getInstance();
   final support = await getApplicationSupportDirectory();
-  final Shop shop = _simulatedShop ? SimulatedShop() : AppStoreShop();
-  final access = Access(prefs, shop);
-  await access.start();
+  final coffee = Coffee(_simulatedShop ? SimulatedShop() : AppStoreShop())
+    ..start();
   final state = AppState(
     prefs: prefs,
     verses: await loadVerses(rootBundle),
@@ -32,7 +31,7 @@ Future<void> main() async {
       bundle: rootBundle,
       directory: Directory('${support.path}/bibles'),
     ),
-    access: access,
+    coffee: coffee,
     widgets: HomeScreenWidgetBridge(),
   );
   await state.start();
