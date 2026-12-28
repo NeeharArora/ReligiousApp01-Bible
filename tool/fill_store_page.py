@@ -5,7 +5,7 @@ Usage: fill_store_page.py KEY.p8 look|texts|pictures|answers|coffee [FOLDER]
   texts     version number, build, texts, links, categories, price, countries, reviewer notes
   answers   the age rating and third-party content, as the owner approved them
   pictures  the App Store pictures in FOLDER/framed and FOLDER/7-premium.png for the subscription
-  coffee    the "Buy me a coffee" purchase: texts, price and countries
+  coffee    the "Buy me a coffee" purchase: texts, price, countries and FOLDER/8-coffee.png
 Environment: ASC_KEY_ID, ASC_ISSUER_ID, BUNDLE_ID, VERSION and BUILD.
 The log is public, so the contact person for App Review is never printed.
 """
@@ -242,6 +242,13 @@ def fill_coffee():
             },
         }])
 
+    if len(sys.argv) > 3:
+        old = get(f'/v2/inAppPurchases/{id_}/appStoreReviewScreenshot', allow=(404,))
+        if old:
+            call('DELETE', f"/v1/inAppPurchaseAppStoreReviewScreenshots/{old['id']}")
+        upload('inAppPurchaseAppStoreReviewScreenshots', Path(sys.argv[3]) / '8-coffee.png', {'inAppPurchaseV2': link('inAppPurchases', id_)})
+        time.sleep(60)  # Apple checks the picture before it shows it as complete.
+
 
 def find_coffee(app):
     rows = get(f"/v1/apps/{app['id']}/inAppPurchasesV2?limit=200")
@@ -266,6 +273,8 @@ def look_coffee(app):
     print('COFFEE', id_, c['productId'], c['name'], c['inAppPurchaseType'], c['state'], 'review note:', bool(c.get('reviewNote')))
     for t in get(f'/v2/inAppPurchases/{id_}/inAppPurchaseLocalizations'):
         print('COFFEE texts', t['attributes']['locale'], t['attributes']['name'], '|', t['attributes']['description'])
+    shot = get(f'/v2/inAppPurchases/{id_}/appStoreReviewScreenshot', allow=(404,))
+    print('COFFEE picture', shot and (shot['attributes']['fileName'], (shot['attributes'].get('assetDeliveryState') or {}).get('state')))
     print('COFFEE US price', coffee_price(id_))
     places = get(f'/v2/inAppPurchases/{id_}/inAppPurchaseAvailability', allow=(404,))
     rows = places and get(f"/v1/inAppPurchaseAvailabilities/{places['id']}/availableTerritories?limit=200")
