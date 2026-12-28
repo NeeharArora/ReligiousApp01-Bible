@@ -53,7 +53,7 @@ Privacy policy: https://neehararora.github.io/daily-bible-4u/privacy.html
 
 • Everything is free now: all 300 verses, both complete Bibles, every widget choice and saving wallpapers.
 • The Premium subscription is no longer needed. If you have it, open Menu and tap "Everything is free now" to cancel it.
-• New in the menu: buy me a coffee, if you want to say thank you. It is optional and unlocks nothing.
+• New below each verse and in the menu: buy me a coffee, if you want to say thank you. It is optional and unlocks nothing.
 
 ## Purchase in App Store Connect
 
@@ -74,10 +74,10 @@ From this version on, all content and features are open to everyone. The subscri
 
 PURCHASE
 There is one consumable purchase: coffee, "Buy me a coffee", $4.99 in the United States. It is an optional tip to the developer (guideline 3.1.1). It unlocks nothing and can be bought again. It is not a donation to a church or a charity, and the app says that nothing depends on it.
-To find it, tap Menu, then Buy me a coffee.
+To find it, tap the white button "Buy me a coffee" in the bar below any verse, or tap Menu, then Buy me a coffee.
 
 PEOPLE WHO SUBSCRIBED IN 1.4.0
-While their subscription still renews, the same place in the menu says "Everything is free now" and opens a page with a button to Apple's own sheet for cancelling.
+While their subscription still renews, the menu also says "Everything is free now", just above the coffee, and opens a page with a button to Apple's own sheet for cancelling.
 
 WIDGET
 1. Open the app once.

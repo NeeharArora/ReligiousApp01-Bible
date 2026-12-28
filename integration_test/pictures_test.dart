@@ -87,6 +87,9 @@ void main() {
     await reopen({SwipeLessons.nudgedKey: true, 'reading': 'PSA-23'});
     await picture('1-verse');
     await swipeUp();
+    // The words beside the arrow fade first.
+    await tester.pump(const Duration(seconds: 3));
+    await settle();
     await picture('2-next-verse');
     await goToTab('Menu');
     await tap(find.text('Bible'));

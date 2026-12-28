@@ -15,23 +15,82 @@ class CoffeeTile extends StatelessWidget {
   const CoffeeTile({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final renews = AppScope.of(context).coffee.subscriptionRenews;
-    return LinkTile(
-      icon: renews ? Icons.info_outline_rounded : Icons.coffee_outlined,
-      label: renews ? 'Everything is free now' : 'Buy me a coffee',
-      detail: renews
-          ? 'Please cancel your subscription'
-          : 'Everything stays free without it',
-      onTap: () => openScreen(context, const CoffeeScreen()),
-    );
-  }
+  Widget build(BuildContext context) => Column(
+    children: [
+      if (AppScope.of(context).coffee.subscriptionRenews) ...[
+        LinkTile(
+          icon: Icons.info_outline_rounded,
+          label: 'Everything is free now',
+          detail: 'Please cancel your subscription',
+          onTap: () =>
+              openScreen(context, const CoffeeScreen(isFarewell: true)),
+        ),
+        const SizedBox(height: 10),
+      ],
+      LinkTile(
+        icon: Icons.coffee_outlined,
+        label: 'Buy me a coffee',
+        detail: 'Everything stays free without it',
+        onTap: () => openScreen(context, const CoffeeScreen()),
+      ),
+    ],
+  );
 }
+
+/// The small white button in the bar below each verse.
+class CoffeeButton extends StatelessWidget {
+  const CoffeeButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.3,
+    child: Semantics(
+      button: true,
+      label: 'Buy me a coffee',
+      child: Material(
+        color: Colors.white,
+        elevation: 1.5,
+        shape: const StadiumBorder(side: BorderSide(color: Color(0x1A000000))),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => openScreen(context, const CoffeeScreen()),
+          child: const Padding(
+            padding: EdgeInsets.fromLTRB(13, 6, 16, 6),
+            child: ExcludeSemantics(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.coffee_outlined, size: 23, color: _buttonInk),
+                  SizedBox(width: 8),
+                  Text(
+                    'Buy me\na coffee',
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 16 / 14,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -.1,
+                      color: _buttonInk,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+const _buttonInk = Color(0xFF1C1C1E);
 
 /// An optional thank-you. App Store rule 3.1.1 allows it as a purchase, and it
 /// must not sound like a gift to a church or a charity (3.2.2).
 class CoffeeScreen extends StatefulWidget {
-  const CoffeeScreen({super.key});
+  const CoffeeScreen({super.key, this.isFarewell = false});
+
+  /// Whether to help cancel the old subscription instead, while it renews.
+  final bool isFarewell;
 
   @override
   State<CoffeeScreen> createState() => _CoffeeScreenState();
@@ -104,7 +163,7 @@ class _CoffeeScreenState extends State<CoffeeScreen> {
                     children: [
                       if (_isThanked)
                         ..._thanks(coffee)
-                      else if (coffee.subscriptionRenews)
+                      else if (widget.isFarewell && coffee.subscriptionRenews)
                         ..._farewell(coffee, state.verses.length)
                       else
                         ..._ask(coffee),

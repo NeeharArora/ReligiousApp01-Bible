@@ -8,6 +8,7 @@ import 'package:verse_app/src/ui/bible_screen.dart';
 import 'package:verse_app/src/ui/coffee_screen.dart';
 import 'package:verse_app/src/ui/modules.dart';
 import 'package:verse_app/src/ui/settings_screen.dart';
+import 'package:verse_app/src/ui/verse_screen.dart';
 import 'package:verse_app/src/ui/wallpaper_screen.dart';
 import 'package:verse_app/src/ui/widget_guide_screen.dart';
 import 'package:verse_app/src/ui/widget_interval_screen.dart';
@@ -139,6 +140,7 @@ void main() {
   testWidgets('a running subscription can be cancelled', (tester) async {
     final store = TestShop()..renews = true;
     final app = await show(tester, const SettingsScreen(), store: store);
+    expect(find.text('Buy me a coffee'), findsOne);
     await press(tester, 'Everything is free now');
     expect(find.textContaining('Cancel it so that'), findsOne);
     expect(find.textContaining('Buy a coffee'), findsNothing);
@@ -148,12 +150,38 @@ void main() {
     expect(find.text(buy), findsOne);
   });
 
+  for (final width in [375.0, 440.0]) {
+    testWidgets('the button below a verse opens the coffee, $width', (
+      tester,
+    ) async {
+      final app = await show(
+        tester,
+        const SettingsScreen(),
+        size: Size(width, 852),
+      );
+      // The longest name of a chapter.
+      final verse = app.state.verses.firstWhere((v) => v.book == '1TH');
+      await show(tester, VerseScreen(verse: verse), size: Size(width, 852));
+      final button = find.byType(CoffeeButton);
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(44));
+      final name = find.textContaining('in the Bible');
+      expect(tester.getSize(name).height, lessThan(24));
+      expect(tester.getRect(name).right, lessThan(tester.getRect(button).left));
+      expect(find.bySemanticsLabel('Buy me a coffee'), findsOne);
+      await shot(tester, '35_coffee_button_${width.toInt()}');
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byType(CoffeeScreen), findsOne);
+      expect(find.byType(BibleScreen), findsNothing);
+    });
+  }
+
   testWidgets('without Apple’s sheet its web page opens', (tester) async {
     final opened = watchAddresses();
     final store = TestShop()
       ..renews = true
       ..failure = const ShopException('no window');
-    await show(tester, const CoffeeScreen(), store: store);
+    await show(tester, const CoffeeScreen(isFarewell: true), store: store);
     await press(tester, 'Manage subscription');
     expect(opened, ['https://apps.apple.com/account/subscriptions']);
     expect(find.text('Everything is free now'), findsOne);
@@ -276,7 +304,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await show(
         tester,
-        const CoffeeScreen(),
+        const CoffeeScreen(isFarewell: true),
         size: small,
         textScale: 3.1,
         store: TestShop()..renews = true,
