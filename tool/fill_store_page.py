@@ -1,10 +1,11 @@
 """Fill in the App Store page from docs/app-store-texts.md. Never sends anything to review.
 
-Usage: fill_store_page.py KEY.p8 look|texts|pictures|answers [FOLDER]
+Usage: fill_store_page.py KEY.p8 look|texts|pictures|answers|coffee [FOLDER]
   look      shows what Apple has and changes nothing
   texts     version number, build, texts, links, categories, price, countries, reviewer notes
   answers   the age rating and third-party content, as the owner approved them
   pictures  the App Store pictures in FOLDER/framed and FOLDER/7-premium.png for the subscription
+  coffee    the "Buy me a coffee" purchase: texts, price and countries
 Environment: ASC_KEY_ID, ASC_ISSUER_ID, BUNDLE_ID, VERSION and BUILD.
 The log is public, so the contact person for App Review is never printed.
 """
@@ -126,6 +127,7 @@ def look():
     s = subscription['attributes']
     shot = get(f"/v1/subscriptions/{subscription['id']}/appStoreReviewScreenshot", allow=(404,))
     print('SUBSCRIPTION', s['productId'], s['state'], 'picture:', bool(shot))
+    look_coffee(app)
 
 
 def fill_texts():
@@ -201,6 +203,75 @@ def fill_answers():
     })
 
 
+def fill_coffee():
+    """An optional thank-you that can be bought again and unlocks nothing. Does only what is still missing."""
+    app, _, _, subscription = find()
+    coffee = find_coffee(app) or create('inAppPurchases', {
+        'name': 'Coffee tip',
+        'productId': 'coffee',
+        'inAppPurchaseType': 'CONSUMABLE',
+        'reviewNote': 'An optional thank-you to the developer. It unlocks nothing. In the app: Menu, then Buy me a coffee.',
+    }, {'app': link('apps', app['id'])}, version='v2')
+    id_ = coffee['id']
+
+    if not get(f'/v2/inAppPurchases/{id_}/inAppPurchaseLocalizations'):
+        create('inAppPurchaseLocalizations', {
+            'locale': 'en-US', 'name': 'Buy me a coffee', 'description': 'A thank-you. Everything stays free.',
+        }, {'inAppPurchaseV2': link('inAppPurchases', id_)})
+
+    if not get(f'/v2/inAppPurchases/{id_}/inAppPurchaseAvailability', allow=(404,)):
+        places = get(f"/v1/subscriptions/{subscription['id']}/subscriptionAvailability")
+        places = get(f"/v1/subscriptionAvailabilities/{places['id']}/availableTerritories?limit=200")
+        create('inAppPurchaseAvailabilities', {'availableInNewTerritories': False}, {
+            'inAppPurchase': link('inAppPurchases', id_),
+            'availableTerritories': {'data': [{'type': 'territories', 'id': t['id']} for t in places]},
+        })
+
+    if not coffee_price(id_):
+        points = get(f'/v2/inAppPurchases/{id_}/pricePoints?filter[territory]=USA&limit=8000')
+        point = next(p for p in points if p['attributes']['customerPrice'] == '4.99')
+        create('inAppPurchasePriceSchedules', None, {
+            'inAppPurchase': link('inAppPurchases', id_),
+            'baseTerritory': link('territories', 'USA'),
+            'manualPrices': {'data': [{'type': 'inAppPurchasePrices', 'id': '${price}'}]},
+        }, included=[{
+            'type': 'inAppPurchasePrices', 'id': '${price}', 'attributes': {'startDate': None},
+            'relationships': {
+                'inAppPurchaseV2': link('inAppPurchases', id_),
+                'inAppPurchasePricePoint': link('inAppPurchasePricePoints', point['id']),
+            },
+        }])
+
+
+def find_coffee(app):
+    rows = get(f"/v1/apps/{app['id']}/inAppPurchasesV2?limit=200")
+    return next((r for r in rows if r['attributes']['productId'] == 'coffee'), None)
+
+
+def coffee_price(id_):
+    """The US prices that are set by hand."""
+    plan = call('GET', f'/v2/inAppPurchases/{id_}/iapPriceSchedule', allow=(404,))
+    if not (plan and plan.get('data')):
+        return []
+    prices = call('GET', f"/v1/inAppPurchasePriceSchedules/{plan['data']['id']}/manualPrices"
+                  '?include=inAppPurchasePricePoint,territory', allow=(404,)) or {}
+    return [x['attributes']['customerPrice'] for x in prices.get('included', []) if x['type'] == 'inAppPurchasePricePoints']
+
+
+def look_coffee(app):
+    coffee = find_coffee(app)
+    if not coffee:
+        return print('COFFEE not made yet')
+    c, id_ = coffee['attributes'], coffee['id']
+    print('COFFEE', id_, c['productId'], c['name'], c['inAppPurchaseType'], c['state'], 'review note:', bool(c.get('reviewNote')))
+    for t in get(f'/v2/inAppPurchases/{id_}/inAppPurchaseLocalizations'):
+        print('COFFEE texts', t['attributes']['locale'], t['attributes']['name'], '|', t['attributes']['description'])
+    print('COFFEE US price', coffee_price(id_))
+    places = get(f'/v2/inAppPurchases/{id_}/inAppPurchaseAvailability', allow=(404,))
+    rows = places and get(f"/v1/inAppPurchaseAvailabilities/{places['id']}/availableTerritories?limit=200")
+    print('COFFEE countries', rows and len(rows), 'China:', rows and any(r['id'] == 'CHN' for r in rows))
+
+
 def upload(kind, file, relationships):
     """Reserve a place for the picture, send its parts and tell Apple that it is complete."""
     data = file.read_bytes()
@@ -235,5 +306,5 @@ def fill_pictures():
 
 
 if __name__ == '__main__':
-    {'look': lambda: None, 'texts': fill_texts, 'pictures': fill_pictures, 'answers': fill_answers}[sys.argv[2]]()
+    {'look': lambda: None, 'texts': fill_texts, 'pictures': fill_pictures, 'answers': fill_answers, 'coffee': fill_coffee}[sys.argv[2]]()
     look()
