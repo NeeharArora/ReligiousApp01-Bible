@@ -22,11 +22,15 @@ Nothing. All 300 verses with explanations, both complete Bibles, the widgets and
 
 ## What is "Buy me a coffee"?
 
-A way to say thank you, if you like the app. It is one payment through Apple. It does not renew, and it unlocks nothing, because everything is free already. You find it in the menu.
+A way to say thank you, if you like the app. It is one payment through Apple. It does not renew, and it unlocks nothing, because everything is free already. You find it in the bar below each verse and in the menu.
 
 ## I subscribed to Premium. What now?
 
-You no longer need it. In the app, open Menu and tap Everything is free now, then Manage subscription. You can also open the iPhone Settings, tap your name, then Subscriptions, choose Daily Bible 4u and tap Cancel Subscription. Deleting the app does not cancel it.
+From version 1.5.0 on you no longer need it, so please cancel it. Open the iPhone Settings, tap your name, then Subscriptions, choose Daily Bible 4u and tap Cancel Subscription. In version 1.5.0 you can also open Menu and tap Everything is free now, then Manage subscription. If you are in the 7 free days and do not want to pay, cancel at least 24 hours before they end. Deleting the app does not cancel the subscription.
+
+## I still have version 1.4.0. What is different?
+
+In that version ten verses are free, and one more each day. The rest is part of Premium, a subscription for $9.99 a month in the United States after 7 free days. It renews every month until you cancel. You do not need to subscribe: update the app to 1.5.0 as soon as the App Store offers it, and everything is open.
 
 ## The app shows no price for the coffee. What can I do?
 

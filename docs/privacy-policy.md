@@ -6,9 +6,9 @@ This app does not collect any information about you.
 
 Your choices, your saved verses and the chapter you read last are kept only on your iPhone. We never receive them.
 
-## Buying a coffee
+## Payments
 
-Apple handles every payment. The app only learns from Apple whether a payment went through, and whether a subscription from an earlier version still renews. We never see your name or payment details.
+Apple handles every payment. The app only learns from Apple whether a payment went through, and whether you have a subscription from version 1.4.0 or earlier. We never see your name or payment details.
 
 ## Photos
 
@@ -20,4 +20,4 @@ If you write to us, we see your email address and what you wrote. We use them on
 
 ## Sharing and deleting
 
-There are no ads, accounts, trackers or analytics, so there is nothing to share. Deleting the app removes everything it kept on your iPhone. It does not cancel a subscription from an earlier version. You can do that in the iPhone Settings.
+There are no ads, accounts, trackers or analytics, so there is nothing to share. Deleting the app removes everything it kept on your iPhone. It does not cancel a subscription. You can do that in the iPhone Settings.
