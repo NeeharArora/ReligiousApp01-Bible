@@ -23,6 +23,14 @@ on:
         description: In that check, only try the Lock Screen
         type: boolean
         default: false
+      store_pictures:
+        description: With widget_only, photograph the widgets for the App Store on the largest iPhone
+        type: boolean
+        default: false
+      pictures_only:
+        description: With the simulator, only take the App Store pictures, without the long widget check
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -61,15 +69,19 @@ jobs:
       - run: flutter pub get
       - run: xcodebuild -version
       - name: Build the app and widget, unsigned
+        if: ${{ !inputs.pictures_only }}
         run: flutter build ios --release --no-codesign $DEFINES
       - name: Check that the widget is inside the app
+        if: ${{ !inputs.pictures_only }}
         run: test -x build/ios/iphoneos/Runner.app/PlugIns/VerseWidgetExtension.appex/VerseWidgetExtension
       - name: Package for installing
+        if: ${{ !inputs.pictures_only }}
         run: |
           mkdir -p out/Payload
           cp -R build/ios/iphoneos/Runner.app out/Payload/
           (cd out && zip -qry VerseCards-unsigned.ipa Payload)
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.pictures_only }}
         with:
           name: VerseCards-unsigned
           path: out/VerseCards-unsigned.ipa
@@ -88,7 +100,7 @@ jobs:
           # Fails if the app closed by itself after opening.
           xcrun simctl spawn "$device" launchctl list | grep com.dailybible4u.app
       - name: Find, add and tap the widget
-        if: inputs.simulator
+        if: inputs.simulator && !inputs.pictures_only
         run: tool/check_widget/run.sh "$DEVICE" out/widget
       # Also when the widget check fails, so that a run is not wasted.
       - name: Take the App Store pictures
@@ -115,7 +127,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.widget_only
     # Each Mac has the simulators of its own time. 18 and 27 try the app that 26 built, as the
     # App Store version is built. 27-new builds it with Xcode 27 instead.
-    runs-on: ${{ inputs.widget_only == '18' && 'macos-15' || startsWith(inputs.widget_only, '27') && 'xcode-27' || 'macos-26' }}
+    runs-on: ${{ inputs.mac != 'macos-26' && inputs.mac || inputs.widget_only == '18' && 'macos-15' || startsWith(inputs.widget_only, '27') && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
@@ -123,10 +135,11 @@ jobs:
         env:
           IOS: ${{ inputs.widget_only }}
         run: |
-          if [ -d /Applications/Xcode_26.3.app ] && [ "$IOS" = 18 ]; then sudo xcode-select -s /Applications/Xcode_26.3.app; fi
+          if [ -d /Applications/Xcode_26.3.app ]; then sudo xcode-select -s /Applications/Xcode_26.3.app; fi
           xcodebuild -version
           xcrun simctl list runtimes
-          device=$(tool/check_widget/newest_iphone.py "${IOS%-new}")
+          device=$(tool/check_widget/newest_iphone.py "${IOS%-new}" ${{ inputs.store_pictures && '"Pro Max"' || '' }})
+          xcrun simctl list devices | grep "$device"
           echo "DEVICE=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device"
       # First, because it is quick and shows mistakes in the check itself.
@@ -156,6 +169,7 @@ jobs:
       - name: Find, add and tap the widget
         run: tool/check_widget/run.sh "$DEVICE" out/widget
         env:
-          WIDGET_LOG: 1
+          WIDGET_LOG: ${{ !inputs.store_pictures && 1 || '' }}
           AS_BUILT: 1
-          ONLY: ${{ inputs.lock_only && 'test2WidgetCanBeAddedToTheLockScreen' || '' }}
+          ONLY: ${{ inputs.lock_only && 'test2WidgetCanBeAddedToTheLockScreen' || inputs.store_pictures && 'test3StorePictures' || '' }}
+          PICTURE_SIZE: ${{ inputs.store_pictures && 2868 || 1300 }}

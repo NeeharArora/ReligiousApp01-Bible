@@ -7,8 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'data/bible.dart';
 import 'data/books.dart';
 import 'data/content.dart';
-import 'services/access.dart';
 import 'services/bible_store.dart';
+import 'services/coffee.dart';
 import 'services/widget_bridge.dart';
 import 'ui/card_theme.dart';
 
@@ -25,17 +25,17 @@ class AppState extends ChangeNotifier {
     required this._prefs,
     required this.verses,
     required this.bibles,
-    required this.access,
+    required this.coffee,
     required this.widgets,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now {
-    access.addListener(_accessChanged);
+    coffee.addListener(notifyListeners);
   }
 
   final SharedPreferences _prefs;
   final List<Verse> verses;
   final BibleStore bibles;
-  final Access access;
+  final Coffee coffee;
   final WidgetBridge widgets;
   final DateTime Function() _clock;
 
@@ -55,9 +55,7 @@ class AppState extends ChangeNotifier {
     Verse v, {
     String topic = allTopics,
   }) {
-    final position = access.isOpen
-        ? _inTopic(topic).indexOf(v)
-        : _byRank(topic).indexOf(v);
+    final position = _inTopic(topic).indexOf(v);
     return (
       theme: themeAt(color, position),
       motif: Motif.values[position % Motif.values.length],
@@ -72,81 +70,17 @@ class AppState extends ChangeNotifier {
     return bibles.isInstalled(info) ? info : bibleInfo(defaultBibleId);
   }
 
-  /// How many verses are free today: ten on the first day, then one more
-  /// every day. They stay free, also after Premium has ended.
-  int get freeCount => min(verses.length, _opened);
-
-  /// The free verses since the first day, also counting on after the last one.
-  /// The highest number is kept, so a clock that is set back takes nothing away.
-  int get _opened => max(
-    _prefs.getInt('free_count') ?? freeAtStart,
-    freeAtStart + max(0, dayNumber(_clock()) - _firstDay),
-  );
-
-  /// The day the app was first opened. After a new installation, Apple still
-  /// knows the day the person subscribed first, and that counts instead.
-  int get _firstDay {
-    final since = access.since;
-    return since == null ? _firstOpened : min(_firstOpened, dayNumber(since));
-  }
-
-  int get _firstOpened {
-    final today = dayNumber(_clock());
-    final first = _prefs.getInt('first_day');
-    // Traveling moves the date back by one day at most. If the first day lies
-    // further ahead, the clock was wrong then, and counting starts today.
-    return first == null || first > today + 1 ? today : first;
-  }
-
-  /// Keeps the first day and the number of free verses.
-  Future<void> _countFreeVerses() async {
-    final first = _firstOpened;
-    final opened = _opened;
-    if (first != _prefs.getInt('first_day')) {
-      await _prefs.setInt('first_day', first);
-    }
-    if (opened != _prefs.getInt('free_count')) {
-      await _prefs.setInt('free_count', opened);
-    }
-  }
-
-  /// Whether a verse may be read now, with its explanation.
-  bool canOpen(Verse v) => access.isOpen || v.freeRank < freeCount;
-
-  /// Whether a chapter may be read now. The chapter around each free verse is
-  /// free too.
-  bool canReadChapter(String book, int chapter) =>
-      access.isOpen ||
-      verses.any((v) => v.book == book && v.chapter == chapter && canOpen(v));
-
-  /// Today's verse. Before everything is open, it is the verse that became
-  /// free last. `VerseWidget.swift` has the same rule. Change both together.
-  Verse get dailyVerse {
-    final opened = _opened;
-    if (access.isOpen || opened > verses.length) {
-      return verses[dailyIndex(_clock(), verses.length)];
-    }
-    final rank = opened == freeAtStart ? 0 : opened - 1;
-    return verses.firstWhere((v) => v.freeRank == rank);
-  }
+  /// Today's verse. `VerseWidget.swift` has the same rule. Change both together.
+  Verse get dailyVerse => verses[dailyIndex(_clock(), verses.length)];
 
   List<Verse> _inTopic(String topic) => topic == allTopics
       ? verses
       : verses.where((v) => v.topic == topic).toList();
 
-  /// A topic's verses in the order in which they become free.
-  List<Verse> _byRank(String topic) =>
-      [..._inTopic(topic)]..sort((a, b) => a.freeRank - b.freeRank);
-
   /// The verses to swipe through in a topic, or in all of them: today's verse
-  /// first, then the rest. Holds only free verses until everything is open:
-  /// in their prepared order on the first day, and later the newest first.
+  /// first, then the rest.
   List<Verse> feed(String topic) {
-    var pool = _inTopic(topic);
-    if (!access.isOpen) {
-      pool = _byRank(topic).where(canOpen).toList();
-      if (freeCount > freeAtStart) pool = pool.reversed.toList();
-    }
+    final pool = _inTopic(topic);
     final start = max(0, pool.indexOf(dailyVerse));
     return [...pool.skip(start), ...pool.take(start)];
   }
@@ -211,24 +145,30 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The chapter that was open last. If it isn't readable now, the chapter of
-  /// today's verse.
+  /// The chapter that was open last.
   ({String book, int chapter}) get readingPlace {
     final place = VersePlace.tryParse('${_prefs.getString('reading')}-1');
-    final (book, chapter) = place == null
-        ? ('JHN', 1)
-        : (place.book, place.chapter);
-    if (canReadChapter(book, chapter)) return (book: book, chapter: chapter);
-    final daily = dailyVerse;
-    return (book: daily.book, chapter: daily.chapter);
+    return place == null
+        ? (book: 'JHN', chapter: 1)
+        : (book: place.book, chapter: place.chapter);
   }
 
   Future<void> setReadingPlace(String book, int chapter) =>
       _prefs.setString('reading', '$book-$chapter');
 
   Future<void> start() async {
+    for (final key in _outdated) {
+      await _prefs.remove(key);
+    }
     await setBible(bible);
   }
+
+  /// What earlier versions kept to count free verses and paid days.
+  static const _outdated = [
+    'first_day', 'free_count', 'unlocked', 'trial_started_at', //
+    'premium_until', 'premium_trial', 'premium_renews', 'premium_over',
+    'premium_needs_payment', 'premium_grace_until', 'premium_since',
+  ];
 
   Future<void> _set(String key, String value) async {
     await _prefs.setString(key, value);
@@ -302,14 +242,7 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  void _accessChanged() {
-    notifyListeners();
-    unawaited(_publish());
-  }
-
-  Future<void> _publish() async {
-    await Future.wait([widgets.publish(_snapshot()), _countFreeVerses()]);
-  }
+  Future<void> _publish() => widgets.publish(_snapshot());
 
   WidgetSnapshot _snapshot() => WidgetSnapshot(
     bible: bible.id,
@@ -318,10 +251,6 @@ class AppState extends ChangeNotifier {
     // The app shows its verse of the day from all topics.
     topic: allTopics,
     interval: widgetInterval,
-    dailyOnly: !access.isOpen,
-    openUntil: access.widgetOpenUntil,
-    firstDay: _firstDay,
-    freeCount: _opened,
     downloadedTexts: bible.isBuiltIn
         ? null
         : {for (final v in verses) v.id: textOf(v).text},
@@ -329,7 +258,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
-    access.removeListener(_accessChanged);
+    coffee.removeListener(notifyListeners);
     super.dispose();
   }
 }

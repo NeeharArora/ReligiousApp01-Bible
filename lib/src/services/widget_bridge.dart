@@ -16,10 +16,6 @@ class WidgetSnapshot {
     required this.theme,
     required this.topic,
     required this.interval,
-    required this.dailyOnly,
-    required this.openUntil,
-    required this.firstDay,
-    required this.freeCount,
     this.downloadedTexts,
   });
 
@@ -30,18 +26,6 @@ class WidgetSnapshot {
 
   /// How many minutes each verse stays.
   final int interval;
-
-  /// Without Premium, the widget shows only free verses.
-  final bool dailyOnly;
-
-  /// From when only free verses are shown, unless the app says otherwise before.
-  /// Null means never.
-  final DateTime? openUntil;
-
-  /// The day (since 1970) and the number that the widget counts the free
-  /// verses from, so that it moves on when the app isn't opened.
-  final int firstDay;
-  final int freeCount;
 
   /// Verse texts by id, for a Bible that is not built into the widget.
   final Map<String, String>? downloadedTexts;
@@ -75,7 +59,6 @@ class HomeScreenWidgetBridge implements WidgetBridge {
 
   Future<void> _publish(WidgetSnapshot state) async {
     await _prepare();
-    final until = state.openUntil;
     final texts = state.downloadedTexts;
     await Future.wait([
       HomeWidget.saveWidgetData('bible', state.bible),
@@ -83,21 +66,15 @@ class HomeScreenWidgetBridge implements WidgetBridge {
       HomeWidget.saveWidgetData('theme', state.theme),
       HomeWidget.saveWidgetData('topic', state.topic),
       HomeWidget.saveWidgetData('interval', state.interval),
-      HomeWidget.saveWidgetData(
-        'open_until',
-        state.dailyOnly
-            ? 'daily'
-            : until == null
-            ? 'always'
-            : '${until.millisecondsSinceEpoch ~/ 1000}',
-      ),
-      HomeWidget.saveWidgetData('first_day', state.firstDay),
-      HomeWidget.saveWidgetData('free_count', state.freeCount),
       HomeWidget.saveWidgetData<String>(
         'texts',
         texts == null ? null : jsonEncode(texts),
       ),
     ]);
+    // Kept by versions before 1.5.0, when only some verses were free.
+    for (final old in ['open_until', 'first_day', 'free_count']) {
+      await HomeWidget.saveWidgetData<String>(old, null);
+    }
     await HomeWidget.updateWidget(iOSName: 'VerseWidget');
   }
 

@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../data/content.dart';
 import 'bible_list.dart';
+import 'coffee_screen.dart';
 import 'help_screen.dart';
 import 'modules.dart';
-import 'unlock_screen.dart';
 import 'widget_guide_screen.dart';
 import 'widget_interval_screen.dart';
 
@@ -29,7 +29,7 @@ class SettingsScreen extends StatelessWidget {
           onTap: () => openScreen(context, const WidgetGuideScreen()),
         ),
         const WidgetIntervalTile(),
-        const PremiumTile(),
+        const CoffeeTile(),
         if (HelpScreen.isReady)
           LinkTile(
             icon: Icons.mail_rounded,
@@ -73,15 +73,14 @@ class PrivacyScreen extends StatelessWidget {
 const privacyPolicy = [
   (
     'What stays on your iPhone',
-    'Your choices, your saved verses, the chapter you read last, the day you '
-        'first opened the app and the dates of your subscription are kept only '
-        'on your iPhone. We never receive them.',
+    'Your choices, your saved verses and the chapter you read last are kept '
+        'only on your iPhone. We never receive them.',
   ),
   (
-    'Subscription',
-    'Apple handles the subscription, the free trial and every payment. The app '
-        'only learns from Apple whether you have Premium and until when. We '
-        'never see your name or payment details.',
+    'Buying a coffee',
+    'Apple handles every payment. The app only learns from Apple whether a '
+        'payment went through, and whether a subscription from an earlier '
+        'version still renews. We never see your name or payment details.',
   ),
   (
     'Photos',
@@ -97,8 +96,8 @@ const privacyPolicy = [
     'Sharing and deleting',
     'There are no ads, accounts, trackers or analytics, so there is nothing to '
         'share. Deleting the app removes everything it kept on your iPhone. '
-        'It does not cancel a subscription. You can do that in the iPhone '
-        'Settings.',
+        'It does not cancel a subscription from an earlier version. You can do '
+        'that in the iPhone Settings.',
   ),
 ];
 

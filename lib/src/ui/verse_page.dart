@@ -9,6 +9,7 @@ import '../data/books.dart';
 import '../data/content.dart';
 import 'bible_screen.dart';
 import 'card_theme.dart';
+import 'coffee_screen.dart';
 import 'edge_swipe.dart';
 import 'fit_text.dart';
 import 'modules.dart';
@@ -533,7 +534,8 @@ class _FadingEnd extends StatelessWidget {
   );
 }
 
-/// The bar at the bottom that opens the chapter with the verse marked.
+/// The bar at the bottom: it opens the chapter with the verse marked, and the
+/// button at its right end opens the coffee.
 class _ReadMore extends StatelessWidget {
   const _ReadMore({required this.verse, required this.theme});
   final Verse verse;
@@ -550,56 +552,62 @@ class _ReadMore extends StatelessWidget {
       letterSpacing: -.1,
       color: theme.ink,
     );
+    final chapter = Text(
+      '${chapterName(place.book, place.chapter)} in the Bible',
+      style: style(15, FontWeight.w600),
+    );
+    final below = MediaQuery.paddingOf(context).bottom;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.6,
-      child: Semantics(
-        button: true,
-        child: Material(
-          type: MaterialType.transparency,
-          child: Ink(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [theme.top, theme.bottom]),
-            ),
-            child: InkWell(
-              onTap: () => openScreen(
-                context,
-                BibleScreen(
-                  book: place.book,
-                  chapter: place.chapter,
-                  verse: place.verse,
-                ),
-              ),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  22,
-                  10,
-                  22,
-                  10 + MediaQuery.paddingOf(context).bottom,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Tap to read more',
-                            style: style(13, FontWeight.w400),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${chapterName(place.book, place.chapter)} '
-                            'in the Bible',
-                            style: style(15, FontWeight.w600),
-                          ),
-                        ],
+      child: Material(
+        type: MaterialType.transparency,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [theme.top, theme.bottom]),
+          ),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    child: InkWell(
+                      onTap: () => openScreen(
+                        context,
+                        BibleScreen(
+                          book: place.book,
+                          chapter: place.chapter,
+                          verse: place.verse,
+                        ),
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(22, 10, 10, 10 + below),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Tap to read more',
+                              style: style(13, FontWeight.w400),
+                            ),
+                            const SizedBox(height: 2),
+                            // Long names shrink a little; large text wraps.
+                            if (MediaQuery.textScalerOf(context).scale(1) > 1.2)
+                              chapter
+                            else
+                              FittedBox(fit: BoxFit.scaleDown, child: chapter),
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Icon(Icons.chevron_right_rounded, color: theme.ink),
-                  ],
+                  ),
                 ),
-              ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(0, 6, 14, 6 + below),
+                  child: const Center(widthFactor: 1, child: CoffeeButton()),
+                ),
+              ],
             ),
           ),
         ),

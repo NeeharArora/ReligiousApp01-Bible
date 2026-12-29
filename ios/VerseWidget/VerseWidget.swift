@@ -111,8 +111,6 @@ struct WidgetVerse: Decodable {
   let topic: String
   let web: String
   let bsb: String
-  /// The place in the order in which verses open for free.
-  let free: Int
 
   static let all: [WidgetVerse] = {
     guard let url = Bundle.main.url(forResource: "verses", withExtension: "json"),
@@ -131,13 +129,6 @@ struct SharedChoices {
   let theme: String
   /// How many minutes each verse stays, as chosen in the app.
   let interval: Int
-  /// Until then the person's own choices count. Before the trial this is
-  /// `distantPast`, and after the purchase it is `distantFuture`.
-  let openUntil: Date
-  /// The day the app was first opened. Missing until then.
-  let firstDay: Int?
-  /// The highest number of free verses so far.
-  let freeCount: Int
   /// Texts by verse id, when the app uses a downloaded Bible.
   let texts: [String: String]
 
@@ -151,17 +142,7 @@ struct SharedChoices {
       topic: store?.string(forKey: "topic") ?? "all",
       theme: store?.string(forKey: "theme") ?? "mixed",
       interval: max(1, store?.object(forKey: "interval") as? Int ?? VersePicker.usualInterval),
-      openUntil: end(store?.string(forKey: "open_until")),
-      firstDay: store?.object(forKey: "first_day") as? Int,
-      freeCount: store?.object(forKey: "free_count") as? Int ?? VersePicker.freeAtStart,
       texts: texts ?? [:])
-  }
-
-  /// "daily" before the trial, "always" once bought, or the trial's last second.
-  private static func end(_ value: String?) -> Date {
-    if value == "always" { return .distantFuture }
-    guard let value, let seconds = TimeInterval(value) else { return .distantPast }
-    return Date(timeIntervalSince1970: seconds)
   }
 }
 
@@ -191,17 +172,11 @@ struct VerseEntry: TimelineEntry {
 }
 
 enum VersePicker {
-  /// The same number as in content.dart.
-  static let freeAtStart = 10
   /// The same numbers as in app_state.dart, in minutes.
   static let usualInterval = 60
   static let wholeDay = 1440
 
-  /// The number of days since 1970 on the person's own calendar.
-  static func localDay(_ date: Date, calendar: Calendar) -> Int {
-    localMinute(date, calendar: calendar) / wholeDay
-  }
-
+  /// Minutes since 1970 on the person's own calendar.
   static func localMinute(_ date: Date, calendar: Calendar) -> Int {
     let offset = calendar.timeZone.secondsFromGMT(for: date)
     return Int(floor((date.timeIntervalSince1970 + Double(offset)) / 60))
@@ -210,19 +185,6 @@ enum VersePicker {
   /// The same rule as `dailyIndex` in content.dart. Change both together.
   static func turnIndex(_ turn: Int, _ length: Int) -> Int {
     (turn * 37) % length
-  }
-
-  /// The free verses in turn. With one verse a day it is the newest one, by the
-  /// same rule as `dailyVerse` in app_state.dart, where the rank also chooses
-  /// the color. Change both together.
-  static func freeVerse(
-    _ turn: Int, daily: Bool, on day: Int, shared: SharedChoices, verses: [WidgetVerse]
-  ) -> WidgetVerse {
-    let days = max(0, day - (shared.firstDay ?? day))
-    let opened = max(shared.freeCount, freeAtStart + days)
-    if opened > verses.count { return verses[turnIndex(turn, verses.count)] }
-    let rank = !daily ? turn % opened : opened == freeAtStart ? 0 : opened - 1
-    return verses.first { $0.free == rank } ?? verses[0]
   }
 
   static func entry(
@@ -235,21 +197,12 @@ enum VersePicker {
     let minutes = interval(intent, shared)
     let turns = turn(date, every: minutes, calendar: calendar)
 
-    let verse: WidgetVerse
-    let position: Int
-    if date < shared.openUntil {
-      let topic = intent.topic == .app ? shared.topic : intent.topic.rawValue
-      let matching = topic == "all" ? [] : verses.filter { $0.topic == topic }
-      let pool = matching.isEmpty ? verses : matching
-      verse = pool[turnIndex(turns, pool.count)]
-      // The color it has under "For you", which a tap on the widget opens.
-      position = verses.firstIndex { $0.id == verse.id } ?? 0
-    } else {
-      verse = freeVerse(
-        turns, daily: minutes == wholeDay, on: localDay(date, calendar: calendar),
-        shared: shared, verses: verses)
-      position = verse.free
-    }
+    let topic = intent.topic == .app ? shared.topic : intent.topic.rawValue
+    let matching = topic == "all" ? [] : verses.filter { $0.topic == topic }
+    let pool = matching.isEmpty ? verses : matching
+    let verse = pool[turnIndex(turns, pool.count)]
+    // The color it has under "For you", which a tap on the widget opens.
+    let position = verses.firstIndex { $0.id == verse.id } ?? 0
 
     let bible = intent.bible == .app ? shared.bible : intent.bible.rawValue
     let text: String
@@ -280,7 +233,7 @@ enum VersePicker {
   /// at once, and iPhone stops a widget that takes longer than 30 seconds.
   static let mostEntries = 120
 
-  /// When the widget should next change: each turn, and when Premium ends.
+  /// When the widget should next change.
   static func dates(
     from now: Date, intent: VerseWidgetIntent, shared: SharedChoices, calendar: Calendar = .current
   ) -> [Date] {
@@ -297,10 +250,7 @@ enum VersePicker {
       if turn(next, every: minutes, calendar: calendar) != this { dates.append(next) }
       date = next
     }
-    if let last = dates.last, shared.openUntil > now && shared.openUntil < last {
-      dates.append(shared.openUntil)
-    }
-    return dates.sorted()
+    return dates
   }
 }
 

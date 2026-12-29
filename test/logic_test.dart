@@ -11,9 +11,7 @@ import 'package:verse_app/src/app_state.dart';
 import 'package:verse_app/src/data/bible.dart';
 import 'package:verse_app/src/data/books.dart';
 import 'package:verse_app/src/data/content.dart';
-import 'package:verse_app/src/services/access.dart';
 import 'package:verse_app/src/services/bible_store.dart';
-import 'package:verse_app/src/services/shop.dart';
 import 'package:verse_app/src/services/widget_bridge.dart';
 import 'package:verse_app/src/ui/card_theme.dart';
 import 'package:verse_app/src/ui/settings_screen.dart';
@@ -223,112 +221,56 @@ void main() {
       now = start;
     }
 
-    test('shows the newest free verse each day', () async {
+    test('shows the verse of the day', () async {
       final app = await makeApp(saved: {'theme': 'glass'});
       await compare(app, 320);
     });
 
     test('forgets a topic chosen in an earlier version', () async {
-      final app = await makeApp(
-        saved: {'topic': 'peace', ...subscribedUntil(DateTime(2027))},
-      );
+      final app = await makeApp(saved: {'topic': 'peace'});
       // The app has no such choice any more: today's verse is from all topics.
       expect(app.widgets.published.last.topic, allTopics);
     });
 
-    test('shows the first free verses before the app was opened', () {
+    test('shows all verses before the app was opened', () {
       final carried = jsonDecode(
         File('ios/VerseWidget/verses.json').readAsStringSync(),
       ) as List;
-      expect(
-        {
-          for (var h = 0; h < 10; h++)
-            _WidgetRule(
-              null,
-              carried,
-            ).entry(now.add(Duration(hours: h))).position,
-        },
-        {for (var i = 0; i < freeAtStart; i++) i},
-      );
-    });
-
-    test('follows a cancelled trial and its end', () async {
-      final app = await makeApp();
-      now = now.add(const Duration(days: 5));
-      await app.access.buy();
-      await app.access.manage();
-      await compare(app, 30);
-    });
-
-    test('keeps everything while a subscription renews unseen', () async {
-      final app = await makeApp();
-      await app.access.buy();
-      final sent = app.widgets.published.last;
-      // One more period than the seven free days.
-      expect(sent.dailyOnly, isFalse);
-      expect(sent.openUntil, now.add(const Duration(days: 38)));
-      now = now.add(const Duration(days: 30));
-      expect(now.isBefore(sent.openUntil!), isTrue);
-      app.access.refresh();
-      await pumpEventQueue();
-      expect(app.access.level, AccessLevel.premium);
-      expect(
-        app.widgets.published.last.openUntil,
-        app.access.endsAt!.add(const Duration(days: 31)),
-      );
-    });
-
-    test('follows a purchase, and a clock that is set back', () async {
-      final app = await makeApp();
-      now = now.add(const Duration(days: 5));
-      app.state.access.refresh();
-      await pumpEventQueue();
-      now = now.subtract(const Duration(days: 2));
-      app.state.access.refresh();
-      await pumpEventQueue();
-      expect(app.state.freeCount, 15);
-      await compare(app, 10);
-      await app.access.buy();
-      await compare(app, 10);
+      final rule = _WidgetRule(null, carried);
+      expect({
+        for (var h = 0; h < 300; h++)
+          rule.entry(DateTime.utc(2026, 12, 25, h)).id,
+      }, hasLength(300));
     });
 
     for (final minutes in [1, 5, 15, 30, 60, 95]) {
-      for (final premium in [false, true]) {
-        test('changes every $minutes minutes, '
-            '${premium ? 'all' : 'free'} verses', () async {
-          final app = await makeApp(
-            saved: premium ? subscribedUntil(DateTime(2027, 6)) : const {},
-          );
-          await app.state.setWidgetInterval(minutes);
-          final sent = app.widgets.published.last;
-          expect(sent.interval, minutes);
-          final carried = jsonDecode(
-            File('ios/VerseWidget/verses.json').readAsStringSync(),
-          ) as List;
-          final rule = _WidgetRule(sent, carried);
-          final count = premium ? 300 : app.state.freeCount;
-          final free = {for (final v in app.state.feed(allTopics)) v.id};
-          // From a moment at which a new verse begins, within one day.
-          final epoch = DateTime.utc(1970);
-          final noon = DateTime.utc(now.year, now.month, now.day, 0);
-          final past = noon.difference(epoch).inMinutes % minutes;
-          final start = DateTime(
-            now.year,
-            now.month,
-            now.day,
-          ).add(Duration(minutes: (minutes - past) % minutes));
-          final shown = <String>[];
-          for (var turn = 0; turn * minutes < 1200 && turn < count; turn++) {
-            final from = start.add(Duration(minutes: turn * minutes));
-            final to = from.add(Duration(minutes: minutes, seconds: -1));
-            expect(rule.entry(from).id, rule.entry(to).id);
-            shown.add(rule.entry(from).id);
-          }
-          expect(shown.length, greaterThan(5));
-          expect(shown.toSet(), hasLength(shown.length), reason: 'repeats');
-          if (!premium) expect(free, containsAll(shown));
-        });
-      }
+      test('changes every $minutes minutes', () async {
+        final app = await makeApp();
+        await app.state.setWidgetInterval(minutes);
+        final sent = app.widgets.published.last;
+        expect(sent.interval, minutes);
+        final carried = jsonDecode(
+          File('ios/VerseWidget/verses.json').readAsStringSync(),
+        ) as List;
+        final rule = _WidgetRule(sent, carried);
+        // From a moment at which a new verse begins, within one day.
+        final day = DateTime.utc(now.year, now.month, now.day);
+        final past = day.difference(DateTime.utc(1970)).inMinutes % minutes;
+        final start = DateTime(
+          now.year,
+          now.month,
+          now.day,
+        ).add(Duration(minutes: (minutes - past) % minutes));
+        final shown = <String>[];
+        for (var turn = 0; turn * minutes < 1200 && turn < 300; turn++) {
+          final from = start.add(Duration(minutes: turn * minutes));
+          final to = from.add(Duration(minutes: minutes, seconds: -1));
+          expect(rule.entry(from).id, rule.entry(to).id);
+          shown.add(rule.entry(from).id);
+        }
+        expect(shown.length, greaterThan(5));
+        expect(shown.toSet(), hasLength(shown.length), reason: 'repeats');
+      });
     }
 
     test('keeps the chosen time, and starts with an hour', () async {
@@ -345,33 +287,21 @@ void main() {
           .readAsStringSync();
       for (final line in [
         'let appGroup = "$appGroup"',
-        'static let freeAtStart = $freeAtStart',
         '(turn * 37) % length',
-        'if value == "always" { return .distantFuture }',
-        'let seconds = TimeInterval(value) else { return .distantPast }',
-        'store?.object(forKey: "first_day") as? Int',
-        'store?.object(forKey: "free_count") as? Int ?? VersePicker.freeAtStart',
-        'let days = max(0, day - (shared.firstDay ?? day))',
-        'let opened = max(shared.freeCount, freeAtStart + days)',
-        'if opened > verses.count { return verses[turnIndex(turn, verses.count)] }',
-        'let rank = !daily ? turn % opened : opened == freeAtStart ? 0 : opened - 1',
         'static let usualInterval = $usualInterval',
         'static let wholeDay = $wholeDay',
         'localMinute(date, calendar: calendar) / minutes',
-        'verse = pool[turnIndex(turns, pool.count)]',
-        'turns, daily: minutes == wholeDay',
+        'let verse = pool[turnIndex(turns, pool.count)]',
+        'let pool = matching.isEmpty ? verses : matching',
         'store?.object(forKey: "interval") as? Int ?? VersePicker.usualInterval',
-        r'verses.first { $0.free == rank }',
-        'if date < shared.openUntil {',
-        'position = verse.free',
-        r'position = verses.firstIndex { $0.id == verse.id } ?? 0',
+        r'let position = verses.firstIndex { $0.id == verse.id } ?? 0',
       ]) {
         expect(swift, contains(line));
       }
       // App Store rule 4.4: nothing is sold in a widget.
       expect(
         swift.toLowerCase(),
-        isNot(matches(RegExp('"[^"]*(buy|price|unlock|full app)'))),
+        isNot(matches(RegExp('"[^"]*(buy|price|unlock|coffee|premium)'))),
       );
     });
   });
@@ -389,183 +319,20 @@ void main() {
     expect(dailyIndex(DateTime(2026, 12, 25), 300), 20812 * 37 % 300);
   });
 
-  group('the subscription', () {
-    const day = Duration(days: 1);
-    Future<void> pass(TestApp app, Duration time) async {
-      now = now.add(time);
-      app.access.refresh();
-      await pumpEventQueue();
-    }
-
-    test('starts free, renews paid, and ends after a cancellation', () async {
-      final app = await makeApp();
-      final access = app.access;
-      final start = now;
-      expect(access.level, AccessLevel.free);
-      expect((access.isOpen, access.endsAt), (false, null));
-      expect(app.widgets.published.last.dailyOnly, isTrue);
-
-      expect(await access.buy(), BuyOutcome.bought);
-      expect(access.level, AccessLevel.trial);
-      expect(access.endsAt, start.add(day * 7));
-      expect(access.willRenew, isTrue);
-      expect(app.state.feed(allTopics), hasLength(300));
-
-      await pass(app, day * 7);
-      expect(access.level, AccessLevel.premium);
-      expect(access.endsAt, DateTime(2027, 2, 1, 9));
-      await pass(app, day * 31);
-      expect(access.endsAt, DateTime(2027, 3, 1, 9));
-
-      await access.manage();
-      expect((access.isOpen, access.willRenew), (true, false));
-      expect(app.widgets.published.last.openUntil, access.endsAt);
-      now = DateTime(2027, 3, 1, 9);
-      expect(access.level, AccessLevel.free);
-      expect(access.hasEnded, isTrue);
-      await pass(app, day);
-      expect(access.isOpen, isFalse);
-      expect(app.widgets.published.last.dailyOnly, isTrue);
-      expect(app.state.feed(allTopics), hasLength(app.state.freeCount));
-
-      // The second time there is no free period.
-      expect((await app.shop.offer()).trial, isNull);
-      await access.buy();
-      expect(access.level, AccessLevel.premium);
-    });
-
-    test('opens without internet until the end, and a little longer', () async {
-      final end = now.add(day * 10);
-      final store = TestShop()..isOffline = true;
-      final app = await makeApp(saved: subscribedUntil(end), store: store);
-      expect(app.access.level, AccessLevel.premium);
-      expect(app.access.timeLeft, day * 10);
-      await pass(app, day * 10);
-      expect((app.access.isOpen, app.access.isLate), (true, true));
-      expect(app.access.timeLeft, renewalGrace);
-      await pass(app, renewalGrace);
-      expect((app.access.isOpen, app.access.timeLeft), (false, null));
-
-      // Apple answers again: it had been renewed all the time.
-      store.isOffline = false;
-      store.record = Subscription(endsAt: now.add(day * 17));
-      await pass(app, Duration.zero);
-      expect(app.access.level, AccessLevel.premium);
-      expect(app.access.isLate, isFalse);
-    });
-
-    test('ends on time without internet once it is cancelled', () async {
-      final app = await makeApp(
-        saved: subscribedUntil(now.add(day), isTrial: true, willRenew: false),
-        store: TestShop()..isOffline = true,
-      );
-      expect(app.access.level, AccessLevel.trial);
-      await pass(app, day);
-      expect(app.access.level, AccessLevel.free);
-    });
-
-    test('stays for the next start of the app', () async {
-      final first = await makeApp();
-      await first.access.buy();
-      final prefs = await SharedPreferences.getInstance();
-      final again = Access(prefs, TestShop(), clock: () => now);
-      expect(again.level, AccessLevel.trial);
-      expect(again.endsAt, first.access.endsAt);
-      expect(again.since, now);
-    });
-
-    test('closes at once after a refund', () async {
-      final app = await makeApp();
-      await app.access.buy();
-      await app.shop.refund();
-      expect(app.access.level, AccessLevel.free);
-      expect(app.widgets.published.last.dailyOnly, isTrue);
-      // Also at the next start without internet.
-      final prefs = await SharedPreferences.getInstance();
-      expect(Access(prefs, TestShop(), clock: () => now).isOpen, isFalse);
-      // It can be bought again.
-      now = now.add(const Duration(hours: 1));
-      await app.access.buy();
-      expect(app.access.isOpen, isTrue);
-    });
-
-    test('waits for an approval', () async {
-      final app = await makeApp(
-        store: TestShop()..outcome = BuyOutcome.pending,
-      );
-      expect(await app.access.buy(), BuyOutcome.pending);
-      expect(app.access.isOpen, isFalse);
-      await app.shop.change(Subscription(endsAt: now.add(day * 7)));
-      expect(app.access.isOpen, isTrue);
-    });
-
-    test('changes nothing when the purchase is cancelled or fails', () async {
-      final app = await makeApp(
-        store: TestShop()..outcome = BuyOutcome.cancelled,
-      );
-      expect(await app.access.buy(), BuyOutcome.cancelled);
-      expect(app.access.isOpen, isFalse);
-      app.shop.failure = const ShopException('no');
-      await expectLater(app.access.buy(), throwsA(isA<ShopException>()));
-      expect(app.access.isOpen, isFalse);
-    });
-
-    test('comes back after a new installation, by itself or by hand', () async {
-      final store = TestShop()
-        ..isOffline = true
-        ..record = Subscription(
-          endsAt: now.add(day * 3),
-          since: now.subtract(day * 28),
-        );
-      final app = await makeApp(store: store);
-      expect(app.access.isOpen, isFalse);
-      store.isOffline = false;
-      await app.access.restore();
-      expect(store.syncs, 1);
-      expect(app.access.level, AccessLevel.premium);
-      // The free verses count from the first subscription.
-      expect(app.state.freeCount, 38);
-
-      final other = await makeApp(store: TestShop()..record = store.record);
-      await pumpEventQueue();
-      expect(other.access.isOpen, isTrue);
-      final none = await makeApp();
-      expect(await none.access.restore(), isTrue);
-      expect(none.access.isOpen, isFalse);
-    });
-
-    test('follows a payment that fails', () async {
-      final app = await makeApp(saved: subscribedUntil(now));
-      final grace = now.add(day * 16);
-      await app.shop.change(
-        Subscription(endsAt: now, needsPayment: true, graceEndsAt: grace),
-      );
-      expect((app.access.isOpen, app.access.closesAt), (true, grace));
-      expect(app.widgets.published.last.openUntil, grace);
-      await app.shop.change(
-        Subscription(endsAt: now, needsPayment: true, isOver: true),
-      );
-      expect((app.access.isOpen, app.access.needsPayment), (false, true));
-      await app.shop.change(Subscription(endsAt: now.add(day * 30)));
-      expect((app.access.isOpen, app.access.needsPayment), (true, false));
-    });
-
-    test('is not closed by an older record', () async {
-      final app = await makeApp();
-      await app.access.buy();
-      await app.shop.change(Subscription(endsAt: now, isOver: true));
-      expect(app.access.isOpen, isTrue);
-    });
-
-    test('forgets what earlier versions kept', () async {
-      final app = await makeApp(
-        saved: {'unlocked': true, 'trial_started_at': 1},
-      );
-      expect(app.access.level, AccessLevel.free);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.containsKey('unlocked'), isFalse);
-      expect(prefs.containsKey('trial_started_at'), isFalse);
-    });
+  test('everything is open, also after an earlier version', () async {
+    final app = await makeApp(
+      saved: {
+        'first_day': 20800,
+        'free_count': 12,
+        'premium_until': 1,
+        'saved': ['JHN-3-16'],
+      },
+    );
+    expect(app.state.feed(allTopics), hasLength(300));
+    expect(app.state.feed(allTopics).first, app.state.dailyVerse);
+    expect(app.state.isSaved('JHN-3-16'), isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getKeys(), {'saved', 'bible'});
   });
 
   test('the published privacy policy matches the one in the app', () {
@@ -672,8 +439,6 @@ void main() {
           now = start.add(Duration(days: day));
           await check();
         }
-        await app.access.buy();
-        await check();
       },
     );
 
@@ -707,33 +472,10 @@ class _WidgetRule {
   final List<dynamic> verses;
 
   ({String id, int position}) entry(DateTime date) {
-    final until = shared == null || shared!.dailyOnly
-        ? DateTime(0)
-        : shared!.openUntil ?? DateTime(9999);
-    final day = dayNumber(date);
     final minutes = shared?.interval ?? usualInterval;
-    final turns = (day * wholeDay + date.hour * 60 + date.minute) ~/ minutes;
-    if (date.isBefore(until)) {
-      final position = turnIndex(turns, verses.length);
-      return (id: verses[position]['id'] as String, position: position);
-    }
-    final verse = freeVerse(turns, day, daily: minutes == wholeDay);
-    return (id: verse['id'] as String, position: verse['free'] as int);
-  }
-
-  int turnIndex(int turn, int length) => (turn * 37) % length;
-
-  Map<String, dynamic> freeVerse(int turn, int day, {required bool daily}) {
-    final days = max(0, day - (shared?.firstDay ?? day));
-    final opened = max(shared?.freeCount ?? freeAtStart, freeAtStart + days);
-    if (opened > verses.length) {
-      return verses[turnIndex(turn, verses.length)] as Map<String, dynamic>;
-    }
-    final rank = !daily
-        ? turn % opened
-        : opened == freeAtStart
-        ? 0
-        : opened - 1;
-    return verses.firstWhere((v) => v['free'] == rank) as Map<String, dynamic>;
+    final turns =
+        (dayNumber(date) * wholeDay + date.hour * 60 + date.minute) ~/ minutes;
+    final position = (turns * 37) % verses.length;
+    return (id: verses[position]['id'] as String, position: position);
   }
 }

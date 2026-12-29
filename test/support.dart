@@ -7,8 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:verse_app/src/app_state.dart';
 import 'package:verse_app/src/data/content.dart';
-import 'package:verse_app/src/services/access.dart';
 import 'package:verse_app/src/services/bible_store.dart';
+import 'package:verse_app/src/services/coffee.dart';
 import 'package:verse_app/src/services/shop.dart';
 import 'package:verse_app/src/services/widget_bridge.dart';
 
@@ -21,63 +21,36 @@ class FakeWidgets implements WidgetBridge {
   Stream<String> get openedVerses => opened.stream;
 }
 
-/// Apple as the tests need it. [record] is what it has about this person.
+/// Apple as the tests need it.
 class TestShop extends SimulatedShop {
-  TestShop() : super(clock: () => now);
-
-  /// Without internet, Apple's records can't be read.
-  bool isOffline = false;
+  /// The answers about the price, in turn, and then the last one.
+  List<Offer> offers = const [Offer(price: r'$4.99')];
+  int asked = 0;
 
   /// What the next purchase leads to.
   BuyOutcome outcome = BuyOutcome.bought;
+  int bought = 0;
 
   /// Thrown by the next thing the person tries.
   ShopException? failure;
 
-  /// How often the person was asked for the password.
-  int syncs = 0;
+  @override
+  Future<Offer> offer() async =>
+      offers[asked < offers.length ? asked++ : offers.length - 1];
 
   @override
-  Future<Subscription?> subscription() async =>
-      isOffline ? null : await super.subscription();
-
-  @override
-  Future<Bought> buy() async {
+  Future<BuyOutcome> buy() async {
     if (failure case final failure?) throw failure;
-    return outcome == BuyOutcome.bought
-        ? await super.buy()
-        : (outcome: outcome, subscription: null);
+    if (outcome == BuyOutcome.bought) bought++;
+    return outcome;
   }
 
   @override
-  Future<bool> sync() async {
+  Future<void> manage() async {
     if (failure case final failure?) throw failure;
-    syncs++;
-    return true;
+    await super.manage();
   }
-
-  /// Something happens at Apple while the app is open.
-  Future<void> change(Subscription changed) async {
-    record = changed;
-    onChange!();
-    await pumpEventQueue();
-  }
-
-  Future<void> refund() => change(
-    Subscription(endsAt: record!.endsAt, willRenew: false, isOver: true),
-  );
 }
-
-/// What the app has kept from an earlier start.
-Map<String, Object> subscribedUntil(
-  DateTime end, {
-  bool isTrial = false,
-  bool willRenew = true,
-}) => {
-  'premium_until': end.millisecondsSinceEpoch,
-  'premium_trial': isTrial,
-  'premium_renews': willRenew,
-};
 
 class TestApp {
   TestApp(this.state, this.widgets, this.shop, this.directory);
@@ -85,7 +58,7 @@ class TestApp {
   final FakeWidgets widgets;
   final TestShop shop;
 
-  Access get access => state.access;
+  Coffee get coffee => state.coffee;
   final Directory directory;
 }
 
@@ -102,7 +75,6 @@ Future<TestApp> makeApp({
   final directory = Directory.systemTemp.createTempSync('verse_app');
   addTearDown(() => directory.deleteSync(recursive: true));
   final shop = store ?? TestShop();
-  final access = Access(prefs, shop, clock: () => now);
   final widgets = FakeWidgets();
   final state = AppState(
     prefs: prefs,
@@ -113,11 +85,36 @@ Future<TestApp> makeApp({
       client: client,
       host: host,
     ),
-    access: access,
+    coffee: Coffee(shop)..start(),
     widgets: widgets,
     clock: () => now,
   );
-  await access.start();
   await state.start();
   return TestApp(state, widgets, shop, directory);
+}
+
+/// Only for readable pictures; the phone uses its own system font.
+Future<void> loadFonts() async {
+  final cache = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts';
+  Future<void> sdkFont(String family, List<String> files) async {
+    final loader = FontLoader(family);
+    for (final f in files) {
+      final data = File('$cache/material_fonts/$f').readAsBytesSync();
+      loader.addFont(Future.value(ByteData.sublistView(data)));
+    }
+    await loader.load();
+  }
+
+  await sdkFont('MaterialIcons', ['MaterialIcons-Regular.otf']);
+  for (final family in [
+    'Roboto',
+    'CupertinoSystemText',
+    'CupertinoSystemDisplay',
+  ]) {
+    await sdkFont(family, [
+      'Roboto-Regular.ttf',
+      'Roboto-Medium.ttf',
+      'Roboto-Bold.ttf',
+    ]);
+  }
 }

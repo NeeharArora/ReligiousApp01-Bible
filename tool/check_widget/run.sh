@@ -11,7 +11,7 @@ rm -rf "$app" && cp -R "$root/build/ios/iphonesimulator/Runner.app" "$app"
 
 # Flutter can't build the App Store form for a simulator, but the widget can be:
 # optimized and stripped, because that is where widgets get lost.
-# ONLY names one test. With AS_BUILT the one inside the app is kept.
+# ONLY names one test, and PICTURE_SIZE is the height of the printed pictures. With AS_BUILT the one inside the app is kept.
 if [ -z "${AS_BUILT:-}" ]; then
   xcodebuild -quiet -project "$root/ios/Runner.xcodeproj" -target VerseWidgetExtension -configuration Release \
     -sdk iphonesimulator -arch arm64 SYMROOT="$folder/build" DEPLOYMENT_POSTPROCESSING=YES || exit 1
@@ -34,15 +34,17 @@ xcrun simctl launch "$device" com.dailybible4u.app || exit 1
 sleep 10
 
 mkdir -p "$folder/pictures"
+which=-skip-testing
+[ -n "${ONLY:-}" ] && which=-only-testing
 TEST_RUNNER_PICTURES=$folder/pictures perl -e 'alarm shift; exec @ARGV' 1800 \
   xcodebuild test -project "$root/tool/check_widget/WidgetCheck.xcodeproj" -scheme WidgetCheck \
   -destination "id=$device" -derivedDataPath "$folder/check" \
-  ${ONLY:+"-only-testing:WidgetCheck/WidgetGalleryTest/$ONLY"} > "$folder/check.log" 2>&1
+  "$which:WidgetCheck/WidgetGalleryTest/${ONLY:-test3StorePictures}" > "$folder/check.log" 2>&1
 result=$?
 grep -E "STEP|SEEN|error:|Test Case|\*\* TEST" "$folder/check.log" | head -500
 
 for f in "$folder"/pictures/*.png; do
-  sips -Z 1300 -s format jpeg -s formatOptions 60 "$f" --out "$folder/p.jpg" > /dev/null
+  sips -Z ${PICTURE_SIZE:-1300} -s format jpeg -s formatOptions 60 "$f" --out "$folder/p.jpg" > /dev/null
   base64 -i "$folder/p.jpg" | tr -d '\n' | fold -w 60000 | sed "s/^/DATA widget-$(basename "$f" .png) /"
   echo
 done

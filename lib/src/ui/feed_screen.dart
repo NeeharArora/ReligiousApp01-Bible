@@ -11,9 +11,7 @@ import 'card_theme.dart';
 import 'menu_screen.dart';
 import 'modules.dart';
 import 'swipe_arrow.dart';
-import 'unlock_screen.dart';
 import 'verse_page.dart';
-import 'verse_screen.dart';
 
 /// The app's only main screen. Tabs from side to side, and in every topic one
 /// verse per swipe, up and down.
@@ -99,10 +97,8 @@ class _FeedScreenState extends State<FeedScreen>
       final before = Map.of(_feeds);
       _readFeeds();
       for (final MapEntry(key: topic, value: page) in _places.entries) {
-        final old = before[topic]!, now = _feeds[topic]!;
-        _places[topic] = page < old.length || _state.access.isOpen
-            ? now.indexOf(old[page % old.length])
-            : now.length;
+        final old = before[topic]!;
+        _places[topic] = _feeds[topic]!.indexOf(old[page % old.length]);
       }
       _places[allTopics] = 0;
       _round++;
@@ -118,16 +114,11 @@ class _FeedScreenState extends State<FeedScreen>
     if (!mounted || verse == null) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
     _greetNewDay();
-    final page = _feeds[allTopics]!.indexOf(verse);
-    if (page >= 0) {
-      setState(() {
-        _places[allTopics] = page;
-        _round++;
-      });
-      _tab.index = _forYou;
-    } else if (_state.canOpen(verse)) {
-      openScreen(context, VerseScreen(verse: verse));
-    }
+    setState(() {
+      _places[allTopics] = _feeds[allTopics]!.indexOf(verse);
+      _round++;
+    });
+    _tab.index = _forYou;
   }
 
   void _goTo(String topic) =>
@@ -208,8 +199,7 @@ class _Tabs extends StatelessWidget {
   );
 }
 
-/// The verses of one topic, a page each. Once everything is open they start
-/// again after the last one; before that the offer comes last.
+/// The verses of one topic, a page each. They start again after the last one.
 class _TopicFeed extends StatefulWidget {
   const _TopicFeed({
     super.key,
@@ -311,7 +301,7 @@ class _TopicFeedState extends State<_TopicFeed> {
   }
 
   /// The arrow of a page. It takes the page's color where that is easy to see.
-  Widget _arrow(int page, int? last, VerseCardTheme theme, bool isTall) {
+  Widget _arrow(int page, VerseCardTheme theme, bool isTall) {
     final colors = Theme.of(context).colorScheme;
     final ground = colors.surface.computeLuminance();
     final accent = [theme.top, theme.bottom].firstWhere((color) {
@@ -324,40 +314,8 @@ class _TopicFeedState extends State<_TopicFeed> {
       lessons: widget.lessons,
       accent: accent,
       isTall: isTall,
-      words: page + 1 == last
-          ? 'Swipe up for more'
-          : 'Swipe up for the next verse',
       onNext: () => _turnTo(page + 1),
       onPrevious: page == 0 ? null : () => _turnTo(page - 1),
-    );
-  }
-
-  /// The offer is the last page, so its arrow points down. The strip above the
-  /// offer continues its color.
-  Widget _offer(int page) {
-    final theme = verseCardTheme('purple');
-    return Column(
-      children: [
-        Container(
-          color: theme.top,
-          padding: const EdgeInsets.only(top: 6),
-          width: double.infinity,
-          child: SwipeArrow(
-            page: page,
-            current: _current,
-            lessons: widget.lessons,
-            accent: theme.ink,
-            color: theme.ink,
-            onPrevious: () => _turnTo(page - 1),
-          ),
-        ),
-        // It hands swipes past its own edges on to these pages itself.
-        Expanded(
-          child: OfferPage(
-            topic: widget.topic == allTopics ? null : widget.topic,
-          ),
-        ),
-      ],
     );
   }
 
@@ -365,8 +323,6 @@ class _TopicFeedState extends State<_TopicFeed> {
   Widget build(BuildContext context) {
     final verses = widget.verses;
     final state = AppScope.of(context);
-    final isOpen = state.access.isOpen;
-    final last = isOpen ? null : verses.length;
     final pages = PageView.builder(
       controller: _pages,
       scrollDirection: Axis.vertical,
@@ -374,10 +330,8 @@ class _TopicFeedState extends State<_TopicFeed> {
       pageSnapping: false,
       // Prepares the pages beside this one, so that swiping never waits.
       allowImplicitScrolling: true,
-      itemCount: last == null ? null : last + 1,
       onPageChanged: _turned,
       itemBuilder: (context, page) {
-        if (page == last) return _offer(page);
         final verse = verses[page % verses.length];
         return VersePage(
           verse: verse,
@@ -386,7 +340,6 @@ class _TopicFeedState extends State<_TopicFeed> {
           prefersTall: page == 0 && widget.lessons.isNew,
           arrow: (isTall) => _arrow(
             page,
-            last,
             state.lookOf(verse, topic: widget.topic).theme,
             isTall,
           ),

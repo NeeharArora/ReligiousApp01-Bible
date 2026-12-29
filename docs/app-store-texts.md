@@ -1,4 +1,4 @@
-# App Store texts for version 1.4.0
+# App Store texts for version 1.5.0
 
 Copy these into App Store Connect. The limits count characters.
 
@@ -12,7 +12,7 @@ Bible verses with explanations
 
 ## Promotional text (170)
 
-Swipe up for the next verse. Ten verses are free from the first day, and a new free verse opens every day. Each one comes with a short explanation in plain English.
+Everything is free: Bible verses on your Home Screen and Lock Screen, 300 verses explained in plain English, and two complete Bibles. No ads and no account.
 
 ## Keywords (100)
 
@@ -20,89 +20,64 @@ scripture,devotional,widget,wallpaper,study,quotes,Christian,Jesus,God,Psalms,WE
 
 ## Description
 
-One Bible verse on the whole screen, with a short explanation in plain English below it. Swipe up for the next one.
+Bible verses on your Home Screen, on your Lock Screen and in full view in the app, each with a short explanation in plain English. Everything is free.
+
+WIDGETS
+• Home Screen widgets in three sizes, and Lock Screen widgets in three more
+• A new verse every minute, every hour, once a day or in a time you choose
+• Your own topic, color and Bible for each widget
+• Tap one to read what the verse means
 
 EVERY VERSE
+• One verse on the whole screen. Swipe up for the next one.
 • A short explanation, based on Matthew Henry's Concise Commentary
 • The whole chapter one tap away, with the verse marked
 • Save it, or share it
-• Two translations: World English Bible and Berean Standard Bible
 
 TEN TOPICS
 Peace, hope, strength, love, faith, comfort, wisdom, forgiveness, praise and guidance. Swipe left or right to change the topic.
 
-FREE
-• Ten verses from the first day, one for each topic
-• A new free verse every day after that
-• The Bible chapters around your free verses
-• Saving, sharing, and the choice of Bible and colors
-• Home Screen and Lock Screen widgets that go through your free verses, every minute, every hour or in a time you choose
-Your free verses stay free.
+TWO COMPLETE BIBLES
+The World English Bible and the Berean Standard Bible, to read without internet.
 
-PREMIUM
-• All 300 verses with explanations
-• Both complete Bibles, to read without internet
-• All 300 verses in the widgets, or a topic you choose
-• Wallpapers to save to your photos
+WALLPAPERS
+Verses and quiet shapes in ten colors, to save to your photos.
 
-ABOUT THE SUBSCRIPTION
-• Name: Premium Monthly
-• Length: 1 month, renews every month
-• Price: $9.99 a month in the United States. Prices in other countries may differ, and the app shows yours before you subscribe.
-• New subscribers get 7 days free. After that, $9.99 a month is charged until you cancel.
-• Payment is charged to your Apple Account.
-• It renews automatically unless you cancel at least 24 hours before the end of the free days or the current month.
-• Cancel or manage it at any time in the iPhone Settings: tap your name, then Subscriptions.
-• If you cancel, Premium stays open until the end of the time you have. After that you are back to your free verses.
+FREE AND PRIVATE
+No ads, no account and no tracking. Your choices and saved verses stay on your iPhone. If you like the app, you can buy its maker a coffee. That is optional and unlocks nothing.
 
 Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Privacy policy: https://neehararora.github.io/daily-bible-4u/privacy.html
 
-PRIVATE
-No ads, no account and no tracking. Your choices and saved verses stay on your iPhone.
-
 ## What's New
 
-• The verse is now on your Lock Screen too, in three sizes.
-• Widgets now go through different verses. Choose how often in the menu: from every minute to once a day.
-• An animated arrow shows how to move through the verses: swipe up for the next one, down to go back.
-• Premium is now a monthly subscription. New subscribers get 7 days free.
-• Your free verses stay free: ten from the first day, and a new one every day.
+• Everything is free now: all 300 verses, both complete Bibles, every widget choice and saving wallpapers.
+• The Premium subscription is no longer needed. If you have it, open Menu and tap "Everything is free now" to cancel it.
+• New below each verse and in the menu: buy me a coffee, if you want to say thank you. It is optional and unlocks nothing.
 
-## Subscription in App Store Connect
+## Purchase in App Store Connect
 
-- Group: Daily Bible 4u Premium
-- Product ID: premium_monthly
-- Reference name: Premium Monthly
-- Display name (30): Premium Monthly
-- Description (45): All verses, both Bibles, widget, wallpapers
-- Length: 1 month. Price: $9.99 in the United States.
-- Introductory offer: free, 1 week, for new subscribers, in all countries.
-- App Review screenshot: `7-premium.png` from the "App Store pictures" run. It shows the purchase page before subscribing, with the name, price, length and free days.
-- `8-subscribed.png` shows the same page with a running subscription. It is a spare picture for App Review.
-- Promotional image (optional, 1024 x 1024): only needed to show the subscription on the App Store page. Leave it empty. A screenshot is not allowed there.
-- The first subscription must be added to the app version on its page, under In-App Purchases and Subscriptions, before the version is sent to review.
-- `trial_7day` and `full_unlock` are no longer used. Do not add them to this version.
+- Product ID: coffee. Type: Consumable. Reference name: Coffee tip
+- Display name (30): Buy me a coffee
+- Description (45): A thank-you. Everything stays free.
+- Price: $4.99 in the United States.
+- App Review screenshot: `8-coffee.png` from the "App Store pictures" run.
+- The first consumable must be added to the app version on its page, under In-App Purchases and Subscriptions, before the version is sent to review.
+- `premium_monthly` stays on sale until 1.5.0 is live, because 1.4.0 still needs it. Remove it from sale on the same day.
 
 ## Notes for the reviewer
 
-No account or sign-in is needed. The app works without internet, except for purchases.
+No account or sign-in is needed. The app works without internet, except for the purchase.
 
-FREE VERSES
-The app opens on the first of ten free verses. One more opens each calendar day. They stay free, with or without a subscription, and so do the Bible chapters around them.
+EVERYTHING IS FREE
+From this version on, all content and features are open to everyone. The subscription premium_monthly from version 1.4.0 is no longer offered in the app, and we remove it from sale once this version is live. Restore is not needed, because nothing is locked.
 
-PURCHASE PAGE
-Tap Menu, then the Premium tile. Or swipe up past the tenth verse on the "For you" tab, or past the only free verse of a topic, such as Peace.
+PURCHASE
+There is one consumable purchase: coffee, "Buy me a coffee", $4.99 in the United States. It is an optional tip to the developer (guideline 3.1.1). It unlocks nothing and can be bought again. It is not a donation to a church or a charity, and the app says that nothing depends on it.
+To find it, tap the white button "Buy me a coffee" in the bar below any verse, or tap Menu, then Buy me a coffee.
 
-SUBSCRIPTION
-There is one auto-renewing subscription: premium_monthly, "Premium Monthly", 1 month, $9.99 in the United States. New subscribers get a 7-day introductory offer, free. After that it renews at the full price until cancelled. The purchase page shows the name, length, price, free days, renewal, how to cancel, Restore, Terms of Use and the privacy policy.
-
-Premium opens all 300 verses, both complete Bibles, all verses and the choice of a topic in the widgets, and saving wallpapers. When it ends, the app returns to the free verses.
-
-RESTORE AND MANAGE
-Restore is on the purchase page. Apple may ask for the password of the Apple Account. A subscriber can open Apple's page to manage or cancel the subscription from the same page. It is also in the iPhone Settings, under the person's name, Subscriptions.
-
-If the App Store does not return the subscription, the page says so and offers to try again. The free verses stay open.
+PEOPLE WHO SUBSCRIBED IN 1.4.0
+While their subscription still renews, the menu also says "Everything is free now", just above the coffee, and opens a page with a button to Apple's own sheet for cancelling.
 
 WIDGET
 1. Open the app once.
@@ -111,7 +86,7 @@ WIDGET
 4. Search for Daily Bible 4u and add the widget.
 5. To change it, touch and hold the widget and tap Edit Widget. How often the verse changes is set in the app: Menu, Widget verse changes.
 6. For the Lock Screen: touch and hold it, tap Customize, choose the Lock Screen, tap Add Widgets and choose Daily Bible 4u.
-The widget sells nothing and does not mention the subscription.
+The widget sells nothing and does not mention the purchase.
 
 WALLPAPERS
 Menu, Wallpapers. The pictures are drawn by the app. Saving asks only to add to Photos.

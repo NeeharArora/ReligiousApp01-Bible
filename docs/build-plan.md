@@ -53,3 +53,7 @@ Neehar's three points: the widget is not in the iPhone's widget list; payment is
 ## Agent 3: arrow and texts
 `lib/src/ui/{feed_screen,verse_page,swipe_arrow,verse_screen,help_screen,modules}.dart`, `test/screens_test.dart`, `test/shots/`, `integration_test/`, `tool/{take_pictures.sh,frame_pictures.py,build_site.py}`, `docs/` except the privacy policy and this plan, `README.md`, `pubspec.yaml` version.
 1. The arrow. 2. App Store texts, support page and reviewer notes for the subscription. 3. App Store pictures.
+
+# Build plan: version 1.5.0
+
+Everything is free. Where this differs from the plans above, this counts. No free-verse counting, no offers and no Premium anywhere. The app sells one optional consumable, `coffee`, which unlocks nothing. People whose `premium_monthly` still renews are shown how to cancel it. The App Store pictures show the widgets second to fourth.

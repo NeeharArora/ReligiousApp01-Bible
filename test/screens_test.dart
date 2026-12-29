@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPicker;
@@ -12,13 +10,13 @@ import 'package:verse_app/src/app_state.dart';
 import 'package:verse_app/src/data/content.dart';
 import 'package:verse_app/src/ui/bible_screen.dart';
 import 'package:verse_app/src/ui/card_theme.dart';
+import 'package:verse_app/src/ui/coffee_screen.dart';
 import 'package:verse_app/src/ui/colors_screen.dart';
 import 'package:verse_app/src/ui/help_screen.dart';
 import 'package:verse_app/src/ui/menu_screen.dart';
 import 'package:verse_app/src/ui/modules.dart';
 import 'package:verse_app/src/ui/settings_screen.dart';
 import 'package:verse_app/src/ui/swipe_arrow.dart';
-import 'package:verse_app/src/ui/unlock_screen.dart';
 import 'package:verse_app/src/ui/verse_page.dart';
 import 'package:verse_app/src/ui/verse_screen.dart';
 import 'package:verse_app/src/ui/wallpaper_screen.dart';
@@ -58,9 +56,6 @@ Future<TestApp> open(
   if (settles) await tester.pumpAndSettle();
   return app;
 }
-
-Map<String, Object> get bought =>
-    subscribedUntil(now.add(const Duration(days: 30)));
 
 /// The verse on the page that is on screen.
 Verse onScreen(WidgetTester tester) => tester
@@ -102,34 +97,8 @@ Future<void> openFromMenu(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
-Map<String, Object> get trial => subscribedUntil(
-  now.add(const Duration(days: 7)),
-  isTrial: true,
-  willRenew: false,
-);
-
 void main() {
-  setUpAll(() async {
-    // Only for readable pictures; the phone uses its own system font.
-    final cache = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts';
-    Future<void> sdkFont(String family, List<String> files) async {
-      final loader = FontLoader(family);
-      for (final f in files) {
-        final data = File('$cache/material_fonts/$f').readAsBytesSync();
-        loader.addFont(Future.value(ByteData.sublistView(data)));
-      }
-      await loader.load();
-    }
-
-    await sdkFont('MaterialIcons', ['MaterialIcons-Regular.otf']);
-    for (final family in ['CupertinoSystemText', 'CupertinoSystemDisplay']) {
-      await sdkFont(family, [
-        'Roboto-Regular.ttf',
-        'Roboto-Medium.ttf',
-        'Roboto-Bold.ttf',
-      ]);
-    }
-  });
+  setUpAll(loadFonts);
   setUp(() => now = DateTime(2026, 12, 25, 9));
 
   phoneTest('one swipe, one verse, up and down', (tester) async {
@@ -227,19 +196,6 @@ void main() {
     expect(onUp, findsNothing);
   });
 
-  phoneTest('the arrow points only where a page follows', (tester) async {
-    final app = await open(tester);
-    await goToTab(tester, 'Hope');
-    expect(find.text('Swipe up for more').hitTestable(), findsOne);
-    await turn(tester, up);
-    expect(find.byType(OfferPage).hitTestable(), findsOne);
-    expect(onBoth, findsNothing);
-    expect(tester.widget<SwipeArrow>(arrow).onNext, isNull);
-    await tester.tap(arrow);
-    await tester.pumpAndSettle();
-    expect(onScreen(tester), app.state.feed('hope').last);
-  });
-
   double pageTop(WidgetTester tester) =>
       tester.getTopLeft(find.byType(VersePage).first).dy;
 
@@ -325,7 +281,7 @@ void main() {
   });
 
   phoneTest('quick swipes turn one page each', (tester) async {
-    final app = await open(tester, saved: bought);
+    final app = await open(tester);
     final feed = app.state.feed(allTopics);
     for (final (by, page) in [(-60.0, 6), (120.0, 0), (-350.0, 6)]) {
       for (var i = 0; i < 6; i++) {
@@ -355,7 +311,7 @@ void main() {
   });
 
   phoneTest('a swipe to the side changes the topic', (tester) async {
-    final app = await open(tester, saved: bought);
+    final app = await open(tester);
     await swipe(tester, const Offset(-250, 0));
     final peace = app.state.feed('peace');
     expect(onScreen(tester), peace[0]);
@@ -401,45 +357,8 @@ void main() {
     );
   });
 
-  phoneTest('the offer follows the last free verse', (tester) async {
+  phoneTest('the verses never run out', (tester) async {
     final app = await open(tester);
-    for (var i = 0; i < 10; i++) {
-      await swipe(tester, up);
-    }
-    expect(find.byType(OfferPage).hitTestable(), findsOne);
-    expect(tester.widget<OfferPage>(find.byType(OfferPage)).topic, isNull);
-    final offer = tester.getRect(find.byType(OfferPage));
-    expect((offer.left, offer.right, offer.bottom), (0, 393, 852));
-    await shot(tester, '19_offer');
-    await swipe(tester, down);
-    expect(onScreen(tester), app.state.feed(allTopics).last);
-
-    await goToTab(tester, 'Hope');
-    await swipe(tester, up);
-    expect(
-      tester.widget<OfferPage>(find.byType(OfferPage).hitTestable()).topic,
-      'hope',
-    );
-
-    // Starting the trial opens everything and leads back to the feed.
-    await tester.runAsync(() => app.access.buy());
-    await tester.pumpAndSettle();
-    expect(app.state.access.isOpen, isTrue);
-    expect(onScreen(tester), app.state.feed(allTopics).first);
-  });
-
-  phoneTest('when the trial ends the free verses stay', (tester) async {
-    final app = await open(tester, saved: trial);
-    await openFromMenu(tester, 'Colors');
-    now = now.add(const Duration(days: 7));
-    await tester.pump(const Duration(days: 7, seconds: 1));
-    await tester.pumpAndSettle();
-    expect(app.state.access.isOpen, isFalse);
-    expect(onScreen(tester), app.state.dailyVerse);
-  });
-
-  phoneTest('with everything open the verses never run out', (tester) async {
-    final app = await open(tester, saved: bought);
     final feed = app.state.feed(allTopics);
     app.widgets.opened.add(feed.last.id);
     await tester.pumpAndSettle();
@@ -450,13 +369,14 @@ void main() {
     expect(onScreen(tester), feed[1]);
   });
 
-  phoneTest('a new free verse waits until the app returns', (tester) async {
+  phoneTest('a new day waits until the app returns', (tester) async {
     final app = await open(tester);
     final reading = app.state.feed(allTopics)[2];
     await swipe(tester, up);
     await swipe(tester, up);
     await goToTab(tester, 'Hope');
     await swipe(tester, up);
+    final hope = onScreen(tester);
     await goToTab(tester, 'For you');
     now = DateTime(2026, 12, 26, 0, 5);
     await app.state.toggleSaved(reading.id);
@@ -468,14 +388,12 @@ void main() {
     lifecycle(AppLifecycleState.inactive);
     lifecycle(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-    expect(app.state.freeCount, 11);
     final feed = app.state.feed(allTopics);
-    expect(onScreen(tester), feed[0]);
-    expect(feed[0].freeRank, 10);
+    expect(onScreen(tester), app.state.dailyVerse);
     await swipe(tester, up);
     expect(onScreen(tester), feed[1]);
     await goToTab(tester, 'Hope');
-    expect(find.byType(OfferPage).hitTestable(), findsOne);
+    expect(onScreen(tester), hope);
 
     // Later on the same day nothing moves.
     await goToTab(tester, 'For you');
@@ -494,13 +412,6 @@ void main() {
     expect(onScreen(tester), feed[4]);
     await swipe(tester, down);
     expect(onScreen(tester), feed[3]);
-    // A verse that is not open leaves the feed as it was.
-    app.widgets.opened.add(
-      app.state.verses.firstWhere((v) => v.freeRank == 200).id,
-    );
-    await tester.pumpAndSettle();
-    expect(onScreen(tester), feed[3]);
-    expect(tester.takeException(), isNull);
     // The app was left in the middle of a swipe to the side.
     await tester.flingFrom(const Offset(300, 400), const Offset(-200, 0), 1200);
     await tester.pump(const Duration(milliseconds: 16));
@@ -522,7 +433,6 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(onScreen(tester), app.state.dailyVerse);
-    expect(app.state.dailyVerse.freeRank, 10);
   });
 
   phoneTest('sharing sends the verse, its place and its Bible', (tester) async {
@@ -611,7 +521,7 @@ void main() {
   });
 
   phoneTest('the menu leads everywhere', (tester) async {
-    final app = await open(tester, saved: {'reading': 'GEN-5'});
+    await open(tester, saved: {'reading': 'GEN-5'});
     await goToTab(tester, 'Menu');
     expect(find.textContaining('Tap the bookmark'), findsOne);
     await shot(tester, '06_menu');
@@ -626,16 +536,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(screen), findsOne, reason: label);
       if (label == 'Bible') {
-        // Genesis 5 is not free, so it opens around the first free verse.
+        // Where the person stopped reading.
         final bible = tester.widget<BibleScreen>(find.byType(BibleScreen));
-        expect(app.state.canReadChapter(bible.book, bible.chapter), isTrue);
+        expect((bible.book, bible.chapter), ('GEN', 5));
       }
       await tester.pageBack();
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.byKey(const ValueKey('trial')));
+    await tester.tap(find.text('Buy me a coffee'));
     await tester.pumpAndSettle();
-    expect(find.byType(UnlockScreen), findsOne);
+    expect(find.byType(CoffeeScreen), findsOne);
     await tester.pageBack();
     await tester.pumpAndSettle();
     final wisdom = find.text('Wisdom').last;
@@ -646,18 +556,16 @@ void main() {
     expect(onScreen(tester).topic, 'wisdom');
   });
 
-  phoneTest('the menu during the trial, with saved verses', (tester) async {
+  phoneTest('the menu with saved verses', (tester) async {
     final app = await open(
       tester,
       saved: {
-        ...trial,
         'saved': ['JHN-3-16', 'GEN-1-1', 'PHP-4-13', 'PSA-23-1'],
       },
     );
     await goToTab(tester, 'Menu');
-    expect(find.textContaining('Free until'), findsOne);
     expect(find.text('John 3:16'), findsNothing);
-    await shot(tester, '07_menu_trial');
+    await shot(tester, '07_menu_saved');
     await tester.tap(find.text('Psalm 23:1'));
     await tester.pumpAndSettle();
     expect(find.byType(VerseScreen), findsOne);
@@ -698,7 +606,7 @@ void main() {
   });
 
   phoneTest('a verse is saved from its chapter', (tester) async {
-    final app = await open(tester, saved: {...bought, 'reading': 'JHN-3'});
+    final app = await open(tester, saved: {'reading': 'JHN-3'});
     await openFromMenu(tester, 'Bible');
     await tester.ensureVisible(find.textContaining('only born Son').first);
     await tester.pumpAndSettle();
@@ -726,7 +634,7 @@ void main() {
   });
 
   phoneTest('all ten colors', (tester) async {
-    final app = await open(tester, saved: bought, size: const Size(2040, 1500));
+    final app = await open(tester, size: const Size(2040, 1500));
     final feed = app.state.verses;
     Widget page(int i) => SizedBox(
       width: 390,
@@ -790,9 +698,8 @@ void main() {
         final navigator = tester.state<NavigatorState>(
           find.byType(Navigator).first,
         );
-        for (final verse in app.state.verses.where(
-          (v) => v.freeRank % 12 == 0,
-        )) {
+        for (var i = 0; i < 300; i += 12) {
+          final verse = app.state.verses[i];
           navigator.push(
             MaterialPageRoute<void>(builder: (_) => VerseScreen(verse: verse)),
           );
@@ -833,28 +740,6 @@ void main() {
     expect(tester.getTopLeft(find.byType(VersePage).first).dx, 0);
   });
 
-  phoneTest('the offer never traps anyone at large text', (tester) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 3.1;
-    addTearDown(tester.platformDispatcher.clearAllTestValues);
-    await open(tester, size: const Size(375, 667));
-    await goToTab(tester, 'Hope');
-    final offer = find.byType(OfferPage).hitTestable();
-    for (var i = 0; offer.evaluate().isEmpty; i++) {
-      await swipe(tester, up);
-      expect(i, lessThan(30));
-    }
-    for (var i = 0; i < 12; i++) {
-      await swipe(tester, up);
-    }
-    expect(offer, findsOne);
-    for (var i = 0; offer.evaluate().isNotEmpty; i++) {
-      await swipe(tester, down);
-      expect(i, lessThan(30));
-    }
-    expect(onScreen(tester).topic, 'hope');
-    expect(tester.takeException(), isNull);
-  });
-
   phoneTest('VoiceOver can read and turn the pages', (tester) async {
     final handle = tester.ensureSemantics();
     final app = await open(tester);
@@ -891,7 +776,7 @@ void main() {
   });
 
   phoneTest('a whole Bible can be read, chapter by chapter', (tester) async {
-    final app = await open(tester, saved: trial);
+    final app = await open(tester);
     await openFromMenu(tester, 'Bible');
     expect(find.text('John 1'), findsOne);
     await shot(tester, '10_bible');
@@ -926,7 +811,7 @@ void main() {
   });
 
   phoneTest('poetry is set in lines', (tester) async {
-    final app = await open(tester, saved: {...trial, 'reading': 'PSA-24'});
+    final app = await open(tester, saved: {'reading': 'PSA-24'});
     await tester.runAsync(() => app.state.setBible(bibleInfo('bsb')));
     await openFromMenu(tester, 'Bible');
     await shot(tester, '12_poetry');
@@ -948,7 +833,7 @@ void main() {
   phoneTest('the wallpaper steps fit the largest text', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 3.1;
     addTearDown(tester.platformDispatcher.clearAllTestValues);
-    await open(tester, saved: trial, size: const Size(375, 667));
+    await open(tester, size: const Size(375, 667));
     await goToTab(tester, 'Menu');
     await tester.ensureVisible(find.text('Wallpapers'));
     await tester.pumpAndSettle();

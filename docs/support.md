@@ -14,35 +14,23 @@ Every hour, until you choose something else. In the app, open Menu and tap Widge
 
 ## How do I set a wallpaper?
 
-In the app, open Wallpapers, choose one and save it to your photos. Saving is part of Premium. Then open Photos, tap Share and choose Use as Wallpaper. Apple does not let apps change the wallpaper themselves.
+In the app, open Wallpapers, choose one and save it to your photos. Then open Photos, tap Share and choose Use as Wallpaper. Apple does not let apps change the wallpaper themselves.
 
-## What is free?
+## What does the app cost?
 
-Ten verses with their explanations are open from the first day, one for each topic. A new free verse opens every day after that. They stay free, and so do the Bible chapters around them, saving, sharing, and choosing the Bible and the colors. The widgets go through your free verses.
+Nothing. All 300 verses with explanations, both complete Bibles, the widgets and the wallpapers are free from version 1.5.0 on.
 
-## What is in Premium?
+## What is "Buy me a coffee"?
 
-All 300 verses with explanations, both complete Bibles, all verses and the choice of a topic in the widgets, and saving wallpapers.
+A way to say thank you, if you like the app. It is one payment through Apple. It does not renew, and it unlocks nothing, because everything is free already. You find it in the menu.
 
-## What does Premium cost?
+## I subscribed to Premium. What now?
 
-Premium Monthly is a subscription for $9.99 a month in the United States. Prices in other countries may differ, and the app shows yours before you subscribe. It renews every month until you cancel. Apple charges your Apple Account.
+You no longer need it. In the app, open Menu and tap Everything is free now, then Manage subscription. You can also open the iPhone Settings, tap your name, then Subscriptions, choose Daily Bible 4u and tap Cancel Subscription. Deleting the app does not cancel it.
 
-## How do the 7 free days work?
+## The app shows no price for the coffee. What can I do?
 
-New subscribers get the first 7 days free. After that, the monthly price is charged automatically. If you do not want to pay, cancel at least 24 hours before the free days end.
-
-## How do I cancel?
-
-Open the iPhone Settings, tap your name, then Subscriptions, choose Daily Bible 4u and tap Cancel Subscription. Premium stays open until the end of the time you have. After that you are back to your free verses. Deleting the app does not cancel the subscription.
-
-## The app shows no price. What can I do?
-
-The price comes from the App Store. Check your internet connection and tap Try again. If your iPhone does not allow purchases, look in the iPhone Settings under Screen Time. Your free verses stay open in the meantime.
-
-## I have a new iPhone. How do I get Premium back?
-
-Sign in with the same Apple Account, open the app, go to the Premium page from the menu and tap Restore purchases.
+The price comes from the App Store. Check your internet connection and tap Try again. If your iPhone does not allow purchases, look in the iPhone Settings under Screen Time.
 
 ## How do I move through the verses?
 
