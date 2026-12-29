@@ -1,0 +1,31 @@
+name: Fill in the App Store page
+
+# Shows what Apple has for the App Store page. Runs from its own branch only, and never sends anything to review.
+# To change the page, replace "look" below with another mode of tool/fill_store_page.py.
+on:
+  push:
+    branches: [claude/project-thread-szeffn]
+    paths: [tool/fill_store_page.py, .github/workflows/store-page.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          BUNDLE_ID: com.dailybible4u.app
+          VERSION: 1.5.0
+          BUILD: '11'
+        run: |
+          python3 tool/check_apple_key.py "$RUNNER_TEMP/key.p8"
+          python3 tool/fill_store_page.py "$RUNNER_TEMP/key.p8" look
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/key.p8"
