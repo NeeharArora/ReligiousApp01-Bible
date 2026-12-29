@@ -1,10 +1,10 @@
 """Fill in the App Store page from docs/app-store-texts.md. Never sends anything to review.
 
-Usage: fill_store_page.py KEY.p8 look|texts|pictures|answers|coffee [FOLDER]
+Usage: fill_store_page.py KEY.p8 look|version|pictures|answers|coffee [FOLDER]
   look      shows what Apple has and changes nothing
-  texts     version number, build, texts, links, categories, price, countries, reviewer notes
+  version   makes VERSION if it is new, then its build, texts, links, categories, price, countries, reviewer notes
   answers   the age rating and third-party content, as the owner approved them
-  pictures  the App Store pictures in FOLDER/framed and FOLDER/7-premium.png for the subscription
+  pictures  the App Store pictures in FOLDER/framed
   coffee    the "Buy me a coffee" purchase: texts, price, countries and FOLDER/8-coffee.png
 Environment: ASC_KEY_ID, ASC_ISSUER_ID, BUNDLE_ID, VERSION and BUILD.
 The log is public, so the contact person for App Review is never printed.
@@ -84,7 +84,8 @@ def texts():
 def find():
     app = get(f"/v1/apps?filter[bundleId]={os.environ['BUNDLE_ID']}")[0]
     version = get(f"/v1/apps/{app['id']}/appStoreVersions?limit=1")[0]
-    info = get(f"/v1/apps/{app['id']}/appInfos")[0]
+    infos = get(f"/v1/apps/{app['id']}/appInfos")
+    info = next((i for i in infos if i['attributes']['state'] != 'READY_FOR_DISTRIBUTION'), infos[0])  # the one that can be changed
     group = get(f"/v1/apps/{app['id']}/subscriptionGroups")[0]
     subscription = get(f"/v1/subscriptionGroups/{group['id']}/subscriptions")[0]
     return app, version, info, subscription
@@ -125,13 +126,23 @@ def look():
     else:
         print('COUNTRIES not set')
     s = subscription['attributes']
+    builds = get(f"/v1/builds?filter[app]={app['id']}&sort=-uploadedDate&limit=4")
+    print('BUILDS', [(b['attributes']['version'], b['attributes']['processingState']) for b in builds])
     shot = get(f"/v1/subscriptions/{subscription['id']}/appStoreReviewScreenshot", allow=(404,))
     print('SUBSCRIPTION', s['productId'], s['state'], 'picture:', bool(shot))
     look_coffee(app)
 
 
-def fill_texts():
+def fill_version():
     app, version, info, _ = find()
+    if version['attributes']['versionString'] != os.environ['VERSION'] and version['attributes']['appVersionState'] == 'READY_FOR_DISTRIBUTION':
+        create('appStoreVersions', {
+            'platform': 'IOS', 'versionString': os.environ['VERSION'], 'releaseType': 'AFTER_APPROVAL',
+            'copyright': version['attributes']['copyright'],
+        }, {'app': link('apps', app['id'])})
+        app, version, info, _ = find()
+    if version['attributes']['appVersionState'] != 'PREPARE_FOR_SUBMISSION':
+        stop('This version cannot be changed now: ' + version['attributes']['appVersionState'])
     say = texts()
 
     build = get(f"/v1/builds?filter[app]={app['id']}&filter[version]={os.environ['BUILD']}")[0]
@@ -140,12 +151,12 @@ def fill_texts():
     change('appStoreVersions', version['id'], {'versionString': os.environ['VERSION']}, {'build': link('builds', build['id'])})
 
     page = get(f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations")[0]
-    # Apple shows no What's New for the first version and refuses the text.
     change('appStoreVersionLocalizations', page['id'], {
         'description': say['Description'],
         'keywords': say['Keywords'],
         'promotionalText': say['Promotional text'],
         'supportUrl': SITE,
+        'whatsNew': say["What's New"],
     })
     page = get(f"/v1/appInfos/{info['id']}/appInfoLocalizations")[0]
     change('appInfoLocalizations', page['id'], {'subtitle': say['Subtitle'], 'privacyPolicyUrl': SITE + 'privacy.html'})
@@ -296,7 +307,7 @@ def upload(kind, file, relationships):
 
 def fill_pictures():
     folder = Path(sys.argv[3])
-    _, version, _, subscription = find()
+    _, version, _, _ = find()
     page = get(f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations")[0]
     sets = get(f"/v1/appStoreVersionLocalizations/{page['id']}/appScreenshotSets")
     kind = 'APP_IPHONE_67'  # Apple's name for the largest iPhone, 6.9 inches included.
@@ -307,13 +318,9 @@ def fill_pictures():
         call('DELETE', f"/v1/appScreenshots/{old['id']}")
     for file in sorted(folder.glob('framed/*.png')):
         upload('appScreenshots', file, {'appScreenshotSet': link('appScreenshotSets', place['id'])})
-    old = get(f"/v1/subscriptions/{subscription['id']}/appStoreReviewScreenshot", allow=(404,))
-    if old:
-        call('DELETE', f"/v1/subscriptionAppStoreReviewScreenshots/{old['id']}")
-    upload('subscriptionAppStoreReviewScreenshots', folder / '7-premium.png', {'subscription': link('subscriptions', subscription['id'])})
     time.sleep(60)  # Apple checks the pictures before it shows them as complete.
 
 
 if __name__ == '__main__':
-    {'look': lambda: None, 'texts': fill_texts, 'pictures': fill_pictures, 'answers': fill_answers, 'coffee': fill_coffee}[sys.argv[2]]()
+    {'look': lambda: None, 'version': fill_version, 'pictures': fill_pictures, 'answers': fill_answers, 'coffee': fill_coffee}[sys.argv[2]]()
     look()
