@@ -16,6 +16,7 @@ class WidgetSnapshot {
     required this.theme,
     required this.topic,
     required this.interval,
+    required this.usesWholeBible,
     this.downloadedTexts,
   });
 
@@ -26,6 +27,9 @@ class WidgetSnapshot {
 
   /// How many minutes each verse stays.
   final int interval;
+
+  /// Whether the verses come from the whole Bible or from the picked ones.
+  final bool usesWholeBible;
 
   /// Verse texts by id, for a Bible that is not built into the widget.
   final Map<String, String>? downloadedTexts;
@@ -66,6 +70,10 @@ class HomeScreenWidgetBridge implements WidgetBridge {
       HomeWidget.saveWidgetData('theme', state.theme),
       HomeWidget.saveWidgetData('topic', state.topic),
       HomeWidget.saveWidgetData('interval', state.interval),
+      HomeWidget.saveWidgetData(
+        'verses',
+        state.usesWholeBible ? 'whole' : 'picked',
+      ),
       HomeWidget.saveWidgetData<String>(
         'texts',
         texts == null ? null : jsonEncode(texts),

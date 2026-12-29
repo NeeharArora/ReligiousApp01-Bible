@@ -12,6 +12,7 @@ import 'colors_screen.dart';
 import 'modules.dart';
 import 'saved_screen.dart';
 import 'settings_screen.dart';
+import 'verses_screen.dart';
 import 'wallpaper_screen.dart';
 import 'widget_guide_screen.dart';
 import 'widget_interval_screen.dart';
@@ -99,6 +100,7 @@ class MenuPage extends StatelessWidget {
           padding: EdgeInsets.only(top: 10),
           child: WidgetIntervalTile(),
         ),
+        const Padding(padding: EdgeInsets.only(top: 10), child: VersesTile()),
         const Padding(padding: EdgeInsets.only(top: 10), child: CoffeeTile()),
         heading('Saved verses'),
         if (saved.isEmpty)

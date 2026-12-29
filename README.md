@@ -34,6 +34,9 @@ Mutual, adapted from Tyndale Open Study Notes © 2023 Tyndale House Publishers, 
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changed here: only the notes for the
 chosen verses are kept, without formatting and links. The App Store version leaves them out.
 
+`content/passages` holds our note for every passage, and `content/left_out.txt` lists the verses that are
+kept off the cards (X) or out of the widgets (W). `tool/build_assets.py` turns both into the app's files.
+
 Our own notes are based on Matthew Henry's Concise Commentary (public domain). The World English
 Bible is from eBible.org and the Berean Standard Bible from bereanbible.com/bsb.txt, both public domain.
 
