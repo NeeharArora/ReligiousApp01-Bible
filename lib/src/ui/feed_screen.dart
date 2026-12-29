@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../data/books.dart';
 import '../data/content.dart';
+import 'books_page.dart';
 import 'card_theme.dart';
 import 'menu_screen.dart';
 import 'modules.dart';
@@ -28,7 +28,8 @@ class FeedScreen extends StatefulWidget {
 
 class _FeedScreenState extends State<FeedScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  static const _tabs = {allTopics: 'For you', ...topics};
+  static const _books = 'books';
+  static const _tabs = {allTopics: 'For you', _books: 'Books', ...topics};
   static const _forYou = 1;
 
   late final _tab = TabController(
@@ -43,6 +44,7 @@ class _FeedScreenState extends State<FeedScreen>
   /// day, never while someone reads.
   final _feeds = <String, List<Verse>>{};
   String? _today;
+  bool? _usedWholeBible;
 
   /// The page each tab was left on. A new [_round] makes the tabs go there, and
   /// ends any swipe between them.
@@ -67,7 +69,15 @@ class _FeedScreenState extends State<FeedScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_today == null) _readFeeds();
+    // The choice under Verses in the menu changes "For you".
+    final usesWholeBible = AppScope.of(context).usesWholeBible;
+    if (usesWholeBible == _usedWholeBible) return;
+    if (_usedWholeBible != null) {
+      _places.remove(allTopics);
+      _round++;
+    }
+    _usedWholeBible = usesWholeBible;
+    _readFeeds();
   }
 
   @override
@@ -85,7 +95,7 @@ class _FeedScreenState extends State<FeedScreen>
 
   void _readFeeds() {
     _today = _state.dailyVerse.id;
-    for (final topic in _tabs.keys) {
+    for (final topic in [allTopics, ...topics.keys]) {
       _feeds[topic] = _state.feed(topic);
     }
   }
@@ -115,11 +125,34 @@ class _FeedScreenState extends State<FeedScreen>
     Navigator.of(context).popUntil((r) => r.isFirst);
     _greetNewDay();
     setState(() {
-      _places[allTopics] = _feeds[allTopics]!.indexOf(verse);
+      final feed = _feeds[allTopics]!;
+      if (_state.usesWholeBible || !feed.contains(verse)) {
+        // It comes first, and the rest follows as before.
+        _feeds[allTopics] = [
+          verse,
+          for (final v in _state.feed(allTopics))
+            if (v != verse) v,
+        ];
+        _places[allTopics] = 0;
+      } else {
+        _places[allTopics] = feed.indexOf(verse);
+      }
       _round++;
     });
     _tab.index = _forYou;
   }
+
+  /// The next opening goes on after the furthest verse of this one. The first
+  /// page is today's verse, which stands outside that order.
+  void _shown(int page, Verse verse) {
+    if (page <= (_furthest[_round] ?? 0)) return;
+    _furthest[_round] = page;
+    if (page < _feeds[allTopics]!.length && verse.id != _today) {
+      unawaited(_state.passed(verse));
+    }
+  }
+
+  final _furthest = <int, int>{};
 
   void _goTo(String topic) =>
       _tab.animateTo(_tabs.keys.toList().indexOf(topic) + _forYou);
@@ -139,13 +172,19 @@ class _FeedScreenState extends State<FeedScreen>
               children: [
                 MenuPage(onTopic: _goTo),
                 for (final topic in _tabs.keys)
-                  _TopicFeed(
-                    key: ValueKey(topic),
-                    topic: topic,
-                    verses: _feeds[topic]!,
-                    places: _places,
-                    lessons: _lessons,
-                  ),
+                  if (topic == _books)
+                    BooksPage(lessons: _lessons)
+                  else
+                    VerseFeed(
+                      key: ValueKey(topic),
+                      topic: topic,
+                      verses: _feeds[topic]!,
+                      places: _places,
+                      lessons: _lessons,
+                      onShown: topic == allTopics && _state.usesWholeBible
+                          ? _shown
+                          : null,
+                    ),
               ],
             ),
           ),
@@ -199,14 +238,17 @@ class _Tabs extends StatelessWidget {
   );
 }
 
-/// The verses of one topic, a page each. They start again after the last one.
-class _TopicFeed extends StatefulWidget {
-  const _TopicFeed({
+/// The verses of one topic or book, a page each. A topic starts again after its
+/// last verse, a book ends there.
+class VerseFeed extends StatefulWidget {
+  const VerseFeed({
     super.key,
     required this.topic,
     required this.verses,
     required this.places,
     required this.lessons,
+    this.onShown,
+    this.hasEnd = false,
   });
 
   final String topic;
@@ -216,11 +258,15 @@ class _TopicFeed extends StatefulWidget {
   final Map<String, int> places;
   final SwipeLessons lessons;
 
+  /// Told about every page the person turns to.
+  final void Function(int page, Verse verse)? onShown;
+  final bool hasEnd;
+
   @override
-  State<_TopicFeed> createState() => _TopicFeedState();
+  State<VerseFeed> createState() => _VerseFeedState();
 }
 
-class _TopicFeedState extends State<_TopicFeed> {
+class _VerseFeedState extends State<VerseFeed> {
   late final _pages = PageController(
     initialPage: widget.places[widget.topic] ?? 0,
     // The feed screen remembers the place itself.
@@ -288,7 +334,10 @@ class _TopicFeedState extends State<_TopicFeed> {
     widget.places[widget.topic] = page;
     widget.lessons.turned();
     _current.value = page;
+    widget.onShown?.call(page, widget.verses[page % widget.verses.length]);
   }
+
+  bool _isLast(int page) => widget.hasEnd && page == widget.verses.length - 1;
 
   void _turnTo(int page) {
     _turn.goal = page;
@@ -302,19 +351,13 @@ class _TopicFeedState extends State<_TopicFeed> {
 
   /// The arrow of a page. It takes the page's color where that is easy to see.
   Widget _arrow(int page, VerseCardTheme theme, bool isTall) {
-    final colors = Theme.of(context).colorScheme;
-    final ground = colors.surface.computeLuminance();
-    final accent = [theme.top, theme.bottom].firstWhere((color) {
-      final light = color.computeLuminance();
-      return (max(light, ground) + .05) / (min(light, ground) + .05) >= 4.5;
-    }, orElse: () => colors.onSurface);
     return SwipeArrow(
       page: page,
       current: _current,
       lessons: widget.lessons,
-      accent: accent,
+      accent: easyOn(Theme.of(context).colorScheme.surface, theme),
       isTall: isTall,
-      onNext: () => _turnTo(page + 1),
+      onNext: _isLast(page) ? null : () => _turnTo(page + 1),
       onPrevious: page == 0 ? null : () => _turnTo(page - 1),
     );
   }
@@ -331,6 +374,7 @@ class _TopicFeedState extends State<_TopicFeed> {
       // Prepares the pages beside this one, so that swiping never waits.
       allowImplicitScrolling: true,
       onPageChanged: _turned,
+      itemCount: widget.hasEnd ? verses.length : null,
       itemBuilder: (context, page) {
         final verse = verses[page % verses.length];
         return VersePage(
@@ -343,7 +387,7 @@ class _TopicFeedState extends State<_TopicFeed> {
             state.lookOf(verse, topic: widget.topic).theme,
             isTall,
           ),
-          onNext: () => _turnTo(page + 1),
+          onNext: _isLast(page) ? null : () => _turnTo(page + 1),
           onPrevious: page == 0 ? null : () => _turnTo(page - 1),
         );
       },

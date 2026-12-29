@@ -101,6 +101,23 @@ class VersePlace {
   String get reference => '${chapterName(book, chapter)}:$verse';
 }
 
+/// The kind of book, named on cards that belong to no topic.
+String bookKind(String book) {
+  final at = bookNames.keys.toList().indexOf(book);
+  return switch (at) {
+    < 5 => 'Law',
+    < 17 => 'History',
+    17 || 19 || 20 => 'Wisdom',
+    18 => 'Psalm',
+    21 => 'Song',
+    < oldTestamentLength => 'Prophets',
+    < 43 => 'Gospel',
+    43 => 'History',
+    65 => 'Prophecy',
+    _ => 'Letter',
+  };
+}
+
 /// "John 3", or "Psalm 23" for a single psalm.
 String chapterName(String book, int chapter) =>
     '${book == 'PSA' ? 'Psalm' : bookNames[book]} $chapter';

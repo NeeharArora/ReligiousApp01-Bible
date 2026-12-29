@@ -111,6 +111,9 @@ struct WidgetVerse: Decodable {
   let topic: String
   let web: String
   let bsb: String
+  /// Where it stands in the app's "For you", for its color. Only in the list
+  /// for the whole Bible.
+  let place: Int?
 
   static let all: [WidgetVerse] = {
     guard let url = Bundle.main.url(forResource: "verses", withExtension: "json"),
@@ -121,6 +124,36 @@ struct WidgetVerse: Decodable {
   }()
 }
 
+/// The verses of the whole Bible that make sense by themselves, one per line.
+/// A widget may use little memory, so only the lines it shows are read out.
+struct WholeBible {
+  static let shared = WholeBible()
+
+  private let data: Data
+  private let lines: [Range<Int>]
+
+  private init() {
+    data =
+      Bundle.main.url(forResource: "whole", withExtension: "jsonl")
+      .flatMap { try? Data(contentsOf: $0, options: .mappedIfSafe) } ?? Data()
+    var lines: [Range<Int>] = []
+    var start = 0
+    data.withUnsafeBytes { bytes in
+      for (i, byte) in bytes.enumerated() where byte == 10 {
+        lines.append(start..<i)
+        start = i + 1
+      }
+    }
+    self.lines = lines
+  }
+
+  /// The same rule as `WholeBible.daily` in content.dart. Change both together.
+  func verse(_ turn: Int) -> WidgetVerse? {
+    guard !lines.isEmpty else { return nil }
+    return try? JSONDecoder().decode(WidgetVerse.self, from: data[lines[turn % lines.count]])
+  }
+}
+
 /// What the app shares with the widget.
 struct SharedChoices {
   let bible: String
@@ -129,6 +162,8 @@ struct SharedChoices {
   let theme: String
   /// How many minutes each verse stays, as chosen in the app.
   let interval: Int
+  /// Whether "All topics" means the whole Bible or the picked verses.
+  let usesWholeBible: Bool
   /// Texts by verse id, when the app uses a downloaded Bible.
   let texts: [String: String]
 
@@ -142,6 +177,7 @@ struct SharedChoices {
       topic: store?.string(forKey: "topic") ?? "all",
       theme: store?.string(forKey: "theme") ?? "mixed",
       interval: max(1, store?.object(forKey: "interval") as? Int ?? VersePicker.usualInterval),
+      usesWholeBible: store?.string(forKey: "verses") != "picked",
       texts: texts ?? [:])
   }
 }
@@ -200,9 +236,10 @@ enum VersePicker {
     let topic = intent.topic == .app ? shared.topic : intent.topic.rawValue
     let matching = topic == "all" ? [] : verses.filter { $0.topic == topic }
     let pool = matching.isEmpty ? verses : matching
-    let verse = pool[turnIndex(turns, pool.count)]
+    let whole = topic == "all" && shared.usesWholeBible ? WholeBible.shared.verse(turns) : nil
+    let verse = whole ?? pool[turnIndex(turns, pool.count)]
     // The color it has under "For you", which a tap on the widget opens.
-    let position = verses.firstIndex { $0.id == verse.id } ?? 0
+    let position = whole?.place ?? verses.firstIndex { $0.id == verse.id } ?? 0
 
     let bible = intent.bible == .app ? shared.bible : intent.bible.rawValue
     let text: String

@@ -7,7 +7,7 @@ bundle = app.build_configurations.first.build_settings['PRODUCT_BUNDLE_IDENTIFIE
 ext = project.new_target(:app_extension, 'VerseWidgetExtension', :ios, '17.0', nil, :swift)
 group = project.main_group.new_group('VerseWidget', 'VerseWidget')
 ext.add_file_references([group.new_file('VerseWidget.swift')])
-ext.add_resources([group.new_file('verses.json'), group.new_file('PrivacyInfo.xcprivacy')])
+ext.add_resources([group.new_file('verses.json'), group.new_file('whole.jsonl'), group.new_file('PrivacyInfo.xcprivacy')])
 app.add_resources([project.main_group['Runner'].new_file('PrivacyInfo.xcprivacy')])
 group.new_file('Info.plist'); group.new_file('VerseWidget.entitlements')
 project.main_group['Runner'].new_file('Runner.entitlements')

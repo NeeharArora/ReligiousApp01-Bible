@@ -1,4 +1,4 @@
-# App Store texts for version 1.5.0
+# App Store texts for version 1.6.0
 
 Copy these into App Store Connect. The limits count characters.
 
@@ -12,7 +12,7 @@ Bible verses with explanations
 
 ## Promotional text (170)
 
-Everything is free: Bible verses on your Home Screen and Lock Screen, 300 verses explained in plain English, and two complete Bibles. No ads and no account.
+Everything is free: Bible verses on your Home Screen and Lock Screen, over 28,000 verses explained in plain English, and two complete Bibles. No ads.
 
 ## Keywords (100)
 
@@ -34,8 +34,11 @@ EVERY VERSE
 • The whole chapter one tap away, with the verse marked
 • Save it, or share it
 
+EVERY BOOK
+Swipe through all 66 books, verse by verse. Verses with violence are left off the cards, and every chapter is complete in the Bible reader.
+
 TEN TOPICS
-Peace, hope, strength, love, faith, comfort, wisdom, forgiveness, praise and guidance. Swipe left or right to change the topic.
+Peace, hope, strength, love, faith, comfort, wisdom, forgiveness, praise and guidance. 300 picked verses. Swipe left or right to change the topic.
 
 TWO COMPLETE BIBLES
 The World English Bible and the Berean Standard Bible, to read without internet.
@@ -51,9 +54,10 @@ Privacy policy: https://neehararora.github.io/daily-bible-4u/privacy.html
 
 ## What's New
 
-• Everything is free now: all 300 verses, both complete Bibles, every widget choice and saving wallpapers.
-• The Premium subscription is no longer needed. If you have it, open Menu and tap "Everything is free now" to cancel it.
-• New below each verse and in the menu: buy me a coffee, if you want to say thank you. It is optional and unlocks nothing.
+• The whole Bible as verse cards: more than 28,000 verses, each with an explanation in plain English.
+• New Books tab: choose a book and swipe through it, verse by verse. The app remembers where you stopped.
+• Your widgets now choose from thousands of verses.
+• Prefer the 300 picked verses? Open Menu, then Verses.
 
 ## Purchase in App Store Connect
 

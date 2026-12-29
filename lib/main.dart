@@ -24,9 +24,11 @@ Future<void> main() async {
   final support = await getApplicationSupportDirectory();
   final coffee = Coffee(_simulatedShop ? SimulatedShop() : AppStoreShop())
     ..start();
+  final verses = await loadVerses(rootBundle);
   final state = AppState(
     prefs: prefs,
-    verses: await loadVerses(rootBundle),
+    verses: verses,
+    whole: await loadWholeBible(rootBundle, verses),
     bibles: BibleStore(
       bundle: rootBundle,
       directory: Directory('${support.path}/bibles'),

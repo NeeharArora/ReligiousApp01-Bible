@@ -124,7 +124,8 @@ class SourcesScreen extends StatelessWidget {
         ),
         part(
           'Explanations',
-          "The explanation of each verse is our own, based on Matthew Henry's "
+          'The explanations are our own, some for one verse and most for a '
+              "whole passage. They are based on Matthew Henry's "
               'Concise Commentary on the Whole Bible, which is in the public '
               'domain.',
         ),

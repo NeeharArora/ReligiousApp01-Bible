@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import 'books.dart';
+
 /// Topics a person can filter verses and widgets by. The ids match the topics
 /// in `assets/verses.json` and the widget's `verses.json`.
 const topics = <String, String>{
@@ -33,6 +35,7 @@ class Verse {
     required this.topic,
     required this.note,
     this.study,
+    this.passage,
   });
 
   factory Verse.fromJson(Map<String, dynamic> json) {
@@ -56,6 +59,8 @@ class Verse {
   final int chapter;
   final int number;
   final String reference;
+
+  /// Empty for a verse that is not one of the 300 picked ones.
   final String topic;
 
   /// Our own plain-English note, based on Matthew Henry's Concise Commentary.
@@ -63,11 +68,108 @@ class Verse {
 
   /// The Tyndale-based study note, shown unedited. Not every verse has one.
   final StudyNote? study;
+
+  /// The first and last verse that [note] is about, when it explains a whole
+  /// passage and not this verse alone.
+  final (int, int)? passage;
+
+  /// Such as "Peace", or the kind of book for a verse without a topic.
+  String get label => topics[topic] ?? bookKind(book);
 }
 
 Future<List<Verse>> loadVerses(AssetBundle bundle) async {
   final raw = jsonDecode(await bundle.loadString('assets/verses.json')) as List;
   return [for (final v in raw) Verse.fromJson(v as Map<String, dynamic>)];
+}
+
+/// Every verse that has a card, in the order of the Bible. Verses with violence
+/// or hateful wording have none; they are in content/left_out.txt.
+class WholeBible {
+  WholeBible._(this.verses, this._step, this._daily) {
+    for (final (i, v) in verses.indexed) {
+      _index[v.id] = i;
+      (_books[v.book] ??= []).add(v);
+    }
+  }
+
+  final List<Verse> verses;
+  final int _step;
+  final List<String> _daily;
+  final _index = <String, int>{};
+  final _books = <String, List<Verse>>{};
+
+  Verse? operator [](String id) => switch (_index[id]) {
+    final i? => verses[i],
+    null => null,
+  };
+
+  List<Verse> book(String id) => _books[id]!;
+
+  /// "For you" jumps through the Bible, so that neighbors come from different
+  /// books, and shows every verse once before any comes again.
+  late final List<Verse> mixed = [
+    for (var i = 0; i < verses.length; i++) verses[i * _step % verses.length],
+  ];
+  late final _places = {for (final (i, v) in mixed.indexed) v.id: i};
+
+  /// Where a verse stands in [mixed]. The widget has the same numbers.
+  int placeOf(Verse v) => _places[v.id]!;
+
+  /// The verse for a day: one that makes sense by itself.
+  Verse daily(DateTime now) => this[_daily[dayNumber(now) % _daily.length]]!;
+}
+
+/// Reads `assets/cards.json`, made by tool/whole_bible.py. The [picked] verses
+/// keep their own notes.
+Future<WholeBible> loadWholeBible(
+  AssetBundle bundle,
+  List<Verse> picked,
+) async {
+  final raw = jsonDecode(
+    await bundle.loadString('assets/cards.json', cache: false),
+  ) as Map<String, dynamic>;
+  final own = {for (final v in picked) v.id: v};
+  final books = raw['books'] as Map<String, dynamic>;
+  final verses = <Verse>[];
+  for (final MapEntry(key: book, value: data) in books.entries) {
+    final counts = (data['verses'] as List).cast<int>();
+    final off = {for (final [c, v] in data['off'] as List) (c, v)};
+    final passages = <int, List<List<dynamic>>>{};
+    for (final p in data['notes'] as List) {
+      (passages[p[0] as int] ??= []).add(p as List);
+    }
+    for (final (i, count) in counts.indexed) {
+      final chapter = i + 1;
+      final name = chapterName(book, chapter);
+      for (var number = 1; number <= count; number++) {
+        if (off.contains((chapter, number))) continue;
+        final id = '$book-$chapter-$number';
+        if (own[id] case final verse?) {
+          verses.add(verse);
+          continue;
+        }
+        final [_, int first, int last, String note] = passages[chapter]!
+            .firstWhere((p) => number >= p[1] && number <= p[2]);
+        verses.add(
+          Verse(
+            id: id,
+            book: book,
+            chapter: chapter,
+            number: number,
+            reference: '$name:$number',
+            topic: '',
+            note: note,
+            passage: (first, last),
+          ),
+        );
+      }
+    }
+  }
+  return WholeBible._(
+    verses,
+    raw['step'] as int,
+    (raw['daily'] as List).cast<String>(),
+  );
 }
 
 const studyNoteCredit =

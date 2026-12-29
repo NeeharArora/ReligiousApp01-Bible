@@ -74,6 +74,7 @@ class VersePage extends StatelessWidget {
                   Expanded(
                     child: _Meaning(
                       verse: verse,
+                      accent: easyOn(ground, theme),
                       source: shown.source.name,
                       arrow: arrow,
                       prefersTall: prefersTall,
@@ -85,7 +86,7 @@ class VersePage extends StatelessWidget {
               Positioned(
                 left: 0,
                 top: panel - _seam,
-                child: _SeamTab(topics[verse.topic]!),
+                child: _SeamTab(verse.label),
               ),
               // Taller than the seam, so that the buttons are easy to hit.
               Positioned(
@@ -288,11 +289,13 @@ class _Buttons extends StatelessWidget {
 class _Meaning extends StatelessWidget {
   const _Meaning({
     required this.verse,
+    required this.accent,
     required this.source,
     required this.arrow,
     required this.prefersTall,
   });
   final Verse verse;
+  final Color accent;
   final String source;
   final Widget Function(bool isTall)? arrow;
   final bool prefersTall;
@@ -336,6 +339,12 @@ class _Meaning extends StatelessWidget {
         color: colors.onSurfaceVariant,
       ),
     );
+    final about = small.copyWith(fontWeight: FontWeight.w600, color: accent);
+    final passage = switch (verse.passage) {
+      (final first, final last) when first == last => 'About verse $first',
+      (final first, final last) => 'About verses $first to $last',
+      null => null,
+    };
     const basis = "Based on Matthew Henry's Concise Commentary";
     return LayoutBuilder(
       builder: (context, box) {
@@ -352,6 +361,7 @@ class _Meaning extends StatelessWidget {
             _measure(source, small, width - link).height;
         final others =
             _measure(verse.reference, title, width).height +
+            (passage == null ? 0 : _measure(passage, about, width).height + 2) +
             math.max(credits, link == 0 ? 0 : _touch) +
             (_top + 5 + 9 + (arrow == null ? 10 : 4));
         final room = box.maxHeight - others;
@@ -371,6 +381,11 @@ class _Meaning extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Semantics(header: true, child: _Plain(verse.reference, title)),
+              if (passage != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: _Plain(passage, about),
+                ),
               const SizedBox(height: 5),
               _Plain(verse.note, sized(note, size ?? note.fontSize!)),
               const SizedBox(height: 9),

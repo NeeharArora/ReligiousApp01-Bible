@@ -21,6 +21,7 @@
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		C6B791BAE6412B302E9F135D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A46E73613779FA592D169A90 /* PrivacyInfo.xcprivacy */; };
 		F20B567A713D4282F9DA132D /* verses.json in Resources */ = {isa = PBXBuildFile; fileRef = 39999DB09653C5F141F3402D /* verses.json */; };
+		F20B567A713D4282F9DA132E /* whole.jsonl in Resources */ = {isa = PBXBuildFile; fileRef = 39999DB09653C5F141F3402E /* whole.jsonl */; };
 		FA76E06D0EE0D7F261A75BAB /* VerseWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 543CB55A05C503F171B96F4F /* VerseWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -71,6 +72,7 @@
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		39999DB09653C5F141F3402D /* verses.json */ = {isa = PBXFileReference; includeInIndex = 1; path = verses.json; sourceTree = "<group>"; };
+		39999DB09653C5F141F3402E /* whole.jsonl */ = {isa = PBXFileReference; includeInIndex = 1; path = whole.jsonl; sourceTree = "<group>"; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
 		402E4320D0952DA89DC28E6B /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		51C8698880A4DA0077948D28 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -127,6 +129,7 @@
 			children = (
 				B00ABAC947799A749351D303 /* VerseWidget.swift */,
 				39999DB09653C5F141F3402D /* verses.json */,
+				39999DB09653C5F141F3402E /* whole.jsonl */,
 				EE5D11B44A39FC47A71E5B25 /* Info.plist */,
 				5B3506C7884DBBDCBCDC1AC3 /* VerseWidget.entitlements */,
 				A46E73613779FA592D169A90 /* PrivacyInfo.xcprivacy */,
@@ -333,6 +336,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F20B567A713D4282F9DA132D /* verses.json in Resources */,
+				F20B567A713D4282F9DA132E /* whole.jsonl in Resources */,
 				C6B791BAE6412B302E9F135D /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

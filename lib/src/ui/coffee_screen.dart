@@ -164,7 +164,7 @@ class _CoffeeScreenState extends State<CoffeeScreen> {
                       if (_isThanked)
                         ..._thanks(coffee)
                       else if (widget.isFarewell && coffee.subscriptionRenews)
-                        ..._farewell(coffee, state.verses.length)
+                        ..._farewell(coffee)
                       else
                         ..._ask(coffee),
                       if (coffee.shop.isSimulated)
@@ -222,10 +222,10 @@ class _CoffeeScreenState extends State<CoffeeScreen> {
     ],
   ];
 
-  List<Widget> _farewell(Coffee coffee, int count) => [
+  List<Widget> _farewell(Coffee coffee) => [
     const _Headline('Everything is free now'),
     _Story(
-      'You no longer need Premium. All $count verses, both Bibles, the widgets '
+      'You no longer need Premium. All verses, both Bibles, the widgets '
       'and the wallpapers are open for everyone.\n\nYour subscription is still '
       'active at Apple. Cancel it so that you aren’t charged again.',
     ),

@@ -326,3 +326,19 @@ class PanelPainter extends CustomPainter {
   bool shouldRepaint(PanelPainter old) =>
       old.motif != motif || old.color != color;
 }
+
+/// The color of a card for small things on the page around it, where it is easy
+/// to see there. Otherwise black or white.
+Color easyOn(Color page, VerseCardTheme theme) {
+  final ground = page.computeLuminance();
+  return [theme.top, theme.bottom].firstWhere(
+    (color) {
+      final light = color.computeLuminance();
+      return (math.max(light, ground) + .05) /
+              (math.min(light, ground) + .05) >=
+          4.5;
+    },
+    orElse: () =>
+        ground > .5 ? const Color(0xFF1D1D1F) : const Color(0xFFFFFFFF),
+  );
+}

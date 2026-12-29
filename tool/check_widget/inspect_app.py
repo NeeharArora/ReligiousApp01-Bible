@@ -66,6 +66,7 @@ if metadata.exists():
     names = [x["name"] for x in intent.get("parameters", [])]
     check(sorted(names) == ["bible", "color", "interval", "topic"], f"choices {names}")
 check((part / "verses.json").exists(), "verses")
+check((part / "whole.jsonl").exists(), "verses of the whole Bible")
 
 if signed:
     for item in (app, part):
