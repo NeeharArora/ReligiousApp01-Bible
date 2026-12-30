@@ -1,11 +1,13 @@
-"""Fill in the App Store page from docs/app-store-texts.md. Never sends anything to review.
+"""Fill in the App Store page from docs/app-store-texts.md. Only `submit` sends it to review.
 
-Usage: fill_store_page.py KEY.p8 look|version|pictures|answers|coffee [FOLDER]
+Usage: fill_store_page.py KEY.p8 look|version|pictures|answers|coffee|submit [FOLDER]
   look      shows what Apple has and changes nothing
   version   makes VERSION if it is new, then its build, texts, links, categories, price, countries, reviewer notes
   answers   the age rating and third-party content, as the owner approved them
   pictures  the App Store pictures in FOLDER/framed
   coffee    the "Buy me a coffee" purchase: texts, price, countries and FOLDER/8-coffee.png
+  submit    sends VERSION with BUILD to App Review, only after the owner's go-ahead. The first purchase of a type
+            has to be sent on Apple's website instead, together with the version.
 Environment: ASC_KEY_ID, ASC_ISSUER_ID, BUNDLE_ID, VERSION and BUILD.
 The log is public, so the contact person for App Review is never printed.
 """
@@ -261,6 +263,23 @@ def fill_coffee():
         time.sleep(60)  # Apple checks the picture before it shows it as complete.
 
 
+def submit():
+    app, version, _, _ = find()
+    build = get(f"/v1/appStoreVersions/{version['id']}/build")
+    a = version['attributes']
+    if (a['versionString'], a['appVersionState'], build['attributes']['version']) != (os.environ['VERSION'], 'PREPARE_FOR_SUBMISSION', os.environ['BUILD']):
+        stop('Apple has another version or build, or it has been sent already.')
+    open_ = get(f"/v1/reviewSubmissions?filter[app]={app['id']}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW,WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES")
+    if open_:
+        stop('Another submission is still open.')
+    review = create('reviewSubmissions', {'platform': 'IOS'}, {'app': link('apps', app['id'])})
+    create('reviewSubmissionItems', None, {
+        'reviewSubmission': link('reviewSubmissions', review['id']),
+        'appStoreVersion': link('appStoreVersions', version['id']),
+    })
+    change('reviewSubmissions', review['id'], {'submitted': True})
+
+
 def find_coffee(app):
     rows = get(f"/v1/apps/{app['id']}/inAppPurchasesV2?limit=200")
     return next((r for r in rows if r['attributes']['productId'] == 'coffee'), None)
@@ -322,5 +341,5 @@ def fill_pictures():
 
 
 if __name__ == '__main__':
-    {'look': lambda: None, 'version': fill_version, 'pictures': fill_pictures, 'answers': fill_answers, 'coffee': fill_coffee}[sys.argv[2]]()
+    {'look': lambda: None, 'version': fill_version, 'pictures': fill_pictures, 'answers': fill_answers, 'coffee': fill_coffee, 'submit': submit}[sys.argv[2]]()
     look()
