@@ -67,21 +67,21 @@ Privacy policy: https://neehararora.github.io/daily-bible-4u/privacy.html
 - Price: $4.99 in the United States.
 - App Review screenshot: `8-coffee.png` from the "App Store pictures" run.
 - The first consumable must be added to the app version on its page, under In-App Purchases and Subscriptions, before the version is sent to review.
-- `premium_monthly` stays on sale until 1.5.0 is live, because 1.4.0 still needs it. Remove it from sale on the same day.
+- `premium_monthly` was removed from sale on December 30, 2026, after 1.5.0 went live.
 
 ## Notes for the reviewer
 
 No account or sign-in is needed. The app works without internet, except for the purchase.
 
 EVERYTHING IS FREE
-From this version on, all content and features are open to everyone. The subscription premium_monthly from version 1.4.0 is no longer offered in the app, and we remove it from sale once this version is live. Restore is not needed, because nothing is locked.
+All content and features are open to everyone. The subscription premium_monthly from version 1.4.0 is no longer offered in the app, and it has been removed from sale. Restore is not needed, because nothing is locked.
 
 PURCHASE
 There is one consumable purchase: coffee, "Buy me a coffee", $4.99 in the United States. It is an optional tip to the developer (guideline 3.1.1). It unlocks nothing and can be bought again. It is not a donation to a church or a charity, and the app says that nothing depends on it.
 To find it, tap the white button "Buy me a coffee" in the bar below any verse, or tap Menu, then Buy me a coffee.
 
 PEOPLE WHO SUBSCRIBED IN 1.4.0
-While their subscription still renews, the menu also says "Everything is free now", just above the coffee, and opens a page with a button to Apple's own sheet for cancelling.
+Their subscription no longer renews. Until it runs out, the menu can also say "Everything is free now", just above the coffee, and opens a page with a button to Apple's own sheet for cancelling.
 
 WIDGET
 1. Open the app once.
