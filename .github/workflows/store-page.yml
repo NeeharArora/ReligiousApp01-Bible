@@ -29,3 +29,4 @@ jobs:
           python3 tool/fill_store_page.py "$RUNNER_TEMP/key.p8" version
       - if: always()
         run: rm -f "$RUNNER_TEMP/key.p8"
+# Texts of 1.6.0 from branch store-1.6.0
