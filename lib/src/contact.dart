@@ -6,7 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 /// tool/build_site.py, ending in "/". The app shows its contact rows once both
 /// are filled in, and an App Store upload is refused without them (rules 1.5
 /// and 5.1.1).
-const supportEmail = 'religion4u.bible@gmail.com';
+const supportEmail = 'religion4u2833@gmail.com';
 const websiteUrl = 'https://neehararora.github.io/daily-bible-4u/';
 
 /// Opens a page or an email. If the phone can't, the address is copied.
