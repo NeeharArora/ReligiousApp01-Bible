@@ -26,11 +26,11 @@ A way to say thank you, if you like the app. It is one payment through Apple. It
 
 ## I subscribed to Premium. What now?
 
-From version 1.5.0 on you no longer need it, so please cancel it. Open the iPhone Settings, tap your name, then Subscriptions, choose Daily Bible 4u and tap Cancel Subscription. In version 1.5.0 you can also open Menu and tap Everything is free now, then Manage subscription. If you are in the 7 free days and do not want to pay, cancel at least 24 hours before they end. Deleting the app does not cancel the subscription.
+Nothing to do. Premium is no longer sold, and Apple does not renew it any more. Everything is free from version 1.5.0 on, so please update the app. To see your subscription and its end date, open the iPhone Settings, tap your name, then Subscriptions.
 
 ## I still have version 1.4.0. What is different?
 
-In that version ten verses are free, and one more each day. The rest is part of Premium, a subscription for $9.99 a month in the United States after 7 free days. It renews every month until you cancel. You do not need to subscribe: update the app to 1.5.0 as soon as the App Store offers it, and everything is open.
+That version opens only ten verses and one more each day, and its Premium subscription is no longer sold. Update the app in the App Store and everything is open and free.
 
 ## The app shows no price for the coffee. What can I do?
 

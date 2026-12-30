@@ -16,4 +16,4 @@ while kill -0 "$test_run" 2>/dev/null; do
   sleep 1
 done
 wait "$test_run"
-test "$(ls "$folder"/*.png | wc -l)" -eq 9
+test "$(ls "$folder"/*.png | wc -l)" -eq 10
