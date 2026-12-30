@@ -99,7 +99,10 @@ void main() {
       // Someone who knows how to swipe sees only the small arrow.
       SwipeLessons.turnsKey: SwipeLessons.enough,
       'saved': ['PHP-4-13', 'JHN-3-16'],
+      'book_places': ['JHN-3-16'],
     });
+    await goToTab('Books');
+    await picture('10-books');
     await goToTab('Strength');
     await swipeUp();
     await swipeUp();
