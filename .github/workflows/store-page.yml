@@ -26,6 +26,6 @@ jobs:
           BUILD: '17'
         run: |
           python3 tool/check_apple_key.py "$RUNNER_TEMP/key.p8"
-          python3 tool/fill_store_page.py "$RUNNER_TEMP/key.p8" submit
+          python3 tool/fill_store_page.py "$RUNNER_TEMP/key.p8" look
       - if: always()
         run: rm -f "$RUNNER_TEMP/key.p8"
